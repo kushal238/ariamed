@@ -27,7 +27,6 @@ export const metadata: Metadata = {
     "EMR",
     "AI diagnosis",
     "patient management",
-    "ABHA integration",
     "telehealth",
   ],
   authors: [{ name: "Aria Healthcare" }],

@@ -7,9 +7,8 @@ const columns = [
     title: "Less paperwork, better decisions",
     items: [
       "Prescriptions drafted from the conversation, in Indian notation: Crocin 650, 1-0-1, 5 days",
-      "Drug names matched to the SNOMED CT India extension, so what you said is what gets prescribed",
+      "Drug names checked against a SNOMED CT drug catalogue, with anything uncertain flagged for you to fix",
       "The patient's history in front of you before you ask",
-      "ABHA and ABDM integration",
     ],
   },
   {
@@ -17,10 +16,9 @@ const columns = [
     eyebrow: "For patients",
     title: "Your record, kept",
     items: [
-      "Every prescription on your phone, never lost or faded",
-      "Your full history to show any doctor, anywhere",
-      "Upload lab reports and scans to the same record",
-      "Medicines and follow-ups tracked for you",
+      "A typed prescription instead of handwriting",
+      "A PDF copy on your phone, never lost or faded",
+      "Your past visits on file with your doctor at the next appointment",
     ],
   },
 ];

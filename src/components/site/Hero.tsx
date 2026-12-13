@@ -17,8 +17,8 @@ export function Hero() {
           <PillLink href="/#access">Request access</PillLink>
         </div>
         <p className="mt-2 max-w-[460px] text-sm text-muted-foreground">
-          Hindi, Telugu, Tamil, Kannada and eighteen more Indian languages, mixed with English the way people actually
-          talk. About twenty seconds from Stop to a draft.
+          Hindi, Telugu, Tamil and Kannada, mixed with English the way people actually talk. About twenty seconds from
+          Stop to a draft.
         </p>
       </div>
       <HeroDemo />

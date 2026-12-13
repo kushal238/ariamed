@@ -4,7 +4,7 @@ const steps = [
   {
     title: "Record",
     recording: true,
-    body: "Press Record and consult as you always do, in whichever language the room speaks. The patient gives consent once; the audio stays private.",
+    body: "Press Record and consult as you always do, in Hindi, Telugu, Tamil, Kannada or English. The patient gives consent once; the audio stays private.",
   },
   {
     title: "Review the draft",
