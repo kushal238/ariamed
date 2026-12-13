@@ -12,14 +12,20 @@ export function AccessForm({ className }: { className?: string }) {
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const email = String(new FormData(form).get("email") ?? "").trim();
+    const data = new FormData(form);
+    const email = String(data.get("email") ?? "").trim();
+    const website = String(data.get("website") ?? "");
     setState({ kind: "sending" });
     try {
       const res = await fetch("/api/waitlist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, website }),
       });
+      if (res.status === 429) {
+        setState({ kind: "error", message: "Too many requests. Wait a minute and try again." });
+        return;
+      }
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
       setState({ kind: "done", email });
       form.reset();
@@ -38,6 +44,11 @@ export function AccessForm({ className }: { className?: string }) {
 
   return (
     <form onSubmit={onSubmit} className={cn("flex flex-col gap-2", className)} noValidate={false}>
+      {/* Honeypot: off-screen and skipped by keyboards and screen readers; bots fill it. */}
+      <div aria-hidden="true" className="absolute left-[-9999px] h-px w-px overflow-hidden">
+        <label htmlFor="access-website">Website</label>
+        <input id="access-website" name="website" type="text" tabIndex={-1} autoComplete="off" />
+      </div>
       <div className="flex flex-col gap-2 sm:flex-row">
         <label htmlFor="access-email" className="sr-only">
           Email
