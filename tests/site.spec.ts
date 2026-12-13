@@ -141,6 +141,16 @@ test("the page makes no claims the platform doesn't support", async ({ page }) =
   expect(keywords ?? "").not.toMatch(/ABHA/);
 });
 
+test("the support page gives a contact address and links to the privacy policy", async ({ page }) => {
+  const res = await page.goto("/support");
+  expect(res?.status()).toBe(200);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Support");
+  await expect(page.getByRole("link", { name: "support@ariamed.ai" })).toHaveAttribute("href", "mailto:support@ariamed.ai");
+  await expect(page.getByRole("main").getByRole("link", { name: "privacy policy" })).toHaveAttribute("href", "/privacy");
+  await page.goto("/");
+  await expect(page.getByRole("contentinfo").getByRole("link", { name: "Support" })).toHaveAttribute("href", "/support");
+});
+
 test("privacy and 404 pages share the site chrome", async ({ page }) => {
   await page.goto("/privacy");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Privacy Policy");

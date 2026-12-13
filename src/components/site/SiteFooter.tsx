@@ -10,6 +10,9 @@ export function SiteFooter() {
           <Link href="/privacy" className="hover:text-foreground">
             Privacy
           </Link>
+          <Link href="/support" className="hover:text-foreground">
+            Support
+          </Link>
           <a href="mailto:hello@ariamed.ai" className="hover:text-foreground">
             Contact
           </a>
