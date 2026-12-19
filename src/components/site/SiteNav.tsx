@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export const PLATFORM_SIGN_IN = "https://platform.ariamed.ai/login";
 
-const links = [{ href: "/#visit", label: "How a visit works" }];
+const links = [{ href: "/#visit", label: "How it works" }];
 
 export function SiteNav() {
   return (

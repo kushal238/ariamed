@@ -1,14 +1,18 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("front page", () => {
-  test("leads with the claim and links to every section", async ({ page }) => {
+  test("leads with the claim, then one visit, then access", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("The prescription, finally kept.");
-    for (const id of ["visit", "doctors", "patients", "access"]) {
+    for (const id of ["visit", "access"]) {
       await expect(page.locator(`#${id}`)).toHaveCount(1);
     }
     await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", /platform\.ariamed\.ai/);
-    await expect(page.getByText("Data stays in India.")).toBeVisible();
+    for (const id of ["doctors", "patients"]) await expect(page.locator(`#${id}`)).toHaveCount(0);
+    // Every same-page link has somewhere to land.
+    const hashes = await page.locator('a[href^="/#"]').evaluateAll((links) => links.map((a) => a.getAttribute("href")!.slice(2)));
+    expect(hashes.length).toBeGreaterThan(0);
+    for (const id of new Set(hashes)) await expect(page.locator(`#${id}`)).toHaveCount(1);
   });
 
   test("the hero demo plays through to a finished prescription", async ({ page }) => {
@@ -16,9 +20,29 @@ test.describe("front page", () => {
     const demo = page.locator("[data-demo-step]");
     await expect(demo).toHaveAttribute("data-demo-complete", "false");
     await expect(demo).toHaveAttribute("data-demo-complete", "true", { timeout: 15_000 });
-    await expect(demo.getByText("Ready for your signature")).toBeVisible();
+    await expect(demo.getByText("Ready for you to check")).toBeVisible();
     // and loops: it goes back to the start after the hold
     await expect(demo).toHaveAttribute("data-demo-complete", "false", { timeout: 10_000 });
+  });
+
+  test("everything on the demo sheet is said in the consultation", async ({ page }) => {
+    await page.goto("/");
+    const spoken = (await page.locator("[data-demo-line]").allTextContents()).join(" ");
+    const sheet = await page.getByLabel("Prescription drafted by Aria").textContent();
+    const pairs: [string, string][] = [
+      ["Fever and body ache for 3 days", "Teen din se. Body pain"],
+      ["Throat congested, chest clear", "Throat congested, chest clear"],
+      ["Viral fever", "Viral fever"],
+      ["Paracetamol 650 mg", "Paracetamol six-fifty"],
+      ["1-0-1, 5 days, after food", "one-zero-one, five days, after food"],
+      ["Fluids, rest", "Fluids lo, rest karo"],
+      ["In 5 days if not better", "Five days mein theek na ho toh wapas aana"],
+    ];
+    for (const [written, said] of pairs) {
+      expect(sheet).toContain(written);
+      expect(spoken).toContain(said);
+    }
+    expect(sheet).not.toContain("Sign");
   });
 
   test("with reduced motion the prescription is shown finished, without looping", async ({ browser }) => {
@@ -32,17 +56,23 @@ test.describe("front page", () => {
     await context.close();
   });
 
-  test("does not scroll sideways on a phone", async ({ browser }) => {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
-    const page = await context.newPage();
-    await page.goto("/");
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    expect(overflow).toBeLessThanOrEqual(0);
-    await context.close();
-  });
+  for (const path of ["/", "/waitlist", "/support"]) {
+    test(`${path} does not scroll sideways on a 360px phone`, async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 800 });
+      await page.goto(path);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+  }
 });
 
 test.describe("access request", () => {
+  test("the email box is full height on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto("/");
+    expect((await page.locator("#access input[type=email]").boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  });
+
   test("confirms the address after a successful request", async ({ page }) => {
     await page.goto("/");
     await page.locator("#access input[type=email]").fill("doctor@clinic.in");
@@ -130,15 +160,32 @@ test("pages send security headers and no framework banner", async ({ request }) 
   expect(headers["x-powered-by"]).toBeUndefined();
 });
 
-test("the page makes no claims the platform doesn't support", async ({ page }) => {
-  await page.goto("/");
-  const text = await page.locator("body").innerText();
-  for (const claim of [/ABHA|ABDM/, /eighteen more/i, /what you said is what gets prescribed/i, /upload lab reports/i, /any doctor, anywhere/i]) {
-    expect(text).not.toMatch(claim);
+test("no page makes claims the platform doesn't support", async ({ page }) => {
+  const claims = [
+    /ABHA|ABDM/,
+    /eighteen more/i,
+    /what you said is what gets prescribed/i,
+    /lab reports/i,
+    /any doctor, anywhere/i,
+    /stays? in India/i,
+    /on their phone|patient's phone|to the patient as a PDF/i,
+    /in their language/i,
+    /reminders?/i,
+    /sign and send/i,
+    /\d+\s?%/,
+  ];
+  for (const path of ["/support", "/waitlist", "/"]) {
+    await page.goto(path);
+    const text = await page.locator("body").innerText();
+    const description = await page.locator('meta[name="description"]').getAttribute("content");
+    for (const claim of claims) expect(`${description} ${text}`, path).not.toMatch(claim);
   }
+  // What the page has to own up to.
+  await expect(page.getByText("Aria doesn't message her")).toBeVisible();
+  await expect(page.getByText("only tested the recording on computer-generated voices")).toBeVisible();
   await expect(page.getByText("Hindi, Telugu, Tamil and Kannada", { exact: false })).toBeVisible();
   const keywords = await page.locator('meta[name="keywords"]').getAttribute("content");
-  expect(keywords ?? "").not.toMatch(/ABHA/);
+  expect(keywords ?? "").not.toMatch(/ABHA|diagnosis|telehealth/i);
 });
 
 test("the support page gives a contact address and links to the privacy policy", async ({ page }) => {

@@ -2,18 +2,20 @@
 
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import { SheetHead } from "./Sheet";
 
 /**
  * The hero object: a consultation becoming a prescription. Transcript lines
  * appear one by one, then the sheet fills in beside them, holds, and loops.
  * Everything is in the DOM from the first render (hidden with opacity) so the
- * layout never shifts and the text is there without JavaScript.
+ * layout never shifts and the text is there without JavaScript. Everything the
+ * sheet says about the visit has to be said in the transcript first.
  */
 const TRANSCRIPT = [
   { who: "Doctor", text: "Kab se bukhaar hai?" },
   { who: "Patient", text: "Teen din se. Body pain bhi hai." },
-  { who: "Doctor", text: "Throat congested, chest clear. Paracetamol six-fifty, one-zero-one, five days, after food." },
-  { who: "Doctor", text: "Fluids lo, rest karo." },
+  { who: "Doctor", text: "Throat congested, chest clear. Viral fever hai. Paracetamol six-fifty, one-zero-one, five days, after food." },
+  { who: "Doctor", text: "Fluids lo, rest karo. Five days mein theek na ho toh wapas aana." },
 ];
 
 const FIELDS: { label: string; value: React.ReactNode; rx?: boolean }[] = [
@@ -29,8 +31,8 @@ const FIELDS: { label: string; value: React.ReactNode; rx?: boolean }[] = [
       </>
     ),
   },
-  { label: "Advice", value: "Fluids, rest. Review in 5 days if fever persists." },
-  { label: "Follow-up", value: "17 November 2026" },
+  { label: "Advice", value: "Fluids, rest" },
+  { label: "Follow-up", value: "In 5 days if not better" },
 ];
 
 const LINE_DELAYS = [500, 1300, 1500, 1900];
@@ -86,7 +88,7 @@ export function HeroDemo() {
 
   return (
     <div
-      className="flex flex-col"
+      className="flex min-w-0 flex-col"
       aria-label="A consultation becoming a prescription"
       data-demo-step={step}
       data-demo-complete={step === LAST ? "true" : "false"}
@@ -96,7 +98,7 @@ export function HeroDemo() {
         <div className="mb-3 flex items-center gap-2.5">
           <span className={cn("h-[9px] w-[9px] rounded-full bg-destructive", transcribing && "animate-pulse")} />
           <span className="font-mono text-[13px] font-medium text-[#4A463F]">{timer}</span>
-          <svg aria-hidden="true" width="230" height="22" viewBox="0 0 230 22" className="block">
+          <svg aria-hidden="true" width="230" height="22" viewBox="0 0 230 22" preserveAspectRatio="xMinYMid slice" className="block min-w-0 shrink">
             <path
               d="M0 11 H20 L24 11 L27 4 L31 18 L35 7 L39 14 L42 11 H80 L84 11 L87 6 L91 17 L95 9 L98 11 H140 L144 11 L148 2 L152 20 L156 6 L160 16 L164 10 L167 11 H200 L204 11 L207 7 L211 16 L215 11 H230"
               fill="none"
@@ -122,21 +124,14 @@ export function HeroDemo() {
         className="relative z-10 -mt-10 w-[calc(100%-24px)] self-end rounded-md border border-border bg-card px-7 py-[26px] shadow-soft sm:w-[calc(100%-40px)] lg:w-[400px]"
         aria-label="Prescription drafted by Aria"
       >
-        <div className="flex items-start justify-between border-b border-foreground pb-3">
-          <div>
-            <div className="font-serif text-lg">Dr Priya Sharma</div>
-            <div className="text-[11px] text-muted-foreground">MBBS, General medicine</div>
-          </div>
-          <div className="text-right text-[11px] text-muted-foreground">12 November 2026</div>
-        </div>
-        <div className="flex justify-between border-b border-border py-2.5 text-xs">
-          <span>
-            <span className="text-muted-foreground">Patient</span> Asha Rao, 34 F
-          </span>
-          <span className={cn("transition-opacity duration-300", fieldsShown >= 2 || reduced ? "opacity-100" : "opacity-0")}>
-            <span className="text-muted-foreground">Diagnosis</span> Viral fever
-          </span>
-        </div>
+        <SheetHead
+          date="12 November 2026"
+          diagnosis={
+            <span className={cn("transition-opacity duration-300", fieldsShown >= 2 || reduced ? "opacity-100" : "opacity-0")}>
+              <span className="text-muted-foreground">Diagnosis</span> Viral fever
+            </span>
+          }
+        />
         <dl className="grid grid-cols-[92px_1fr] gap-x-3.5 gap-y-2.5 pt-3 text-[12.5px]">
           {FIELDS.map((f, j) => {
             const shown = j < fieldsShown;
@@ -164,14 +159,14 @@ export function HeroDemo() {
           })}
         </dl>
         <div className="mt-5 flex items-center justify-between border-t border-border pt-2.5 text-[11px] text-muted-foreground">
-          <span>{step === LAST || reduced ? "Ready for your signature" : "Drafting from the consultation…"}</span>
+          <span>{step === LAST || reduced ? "Ready for you to check" : "Drafting from the consultation…"}</span>
           <span
             className={cn(
               "inline-flex h-7 items-center rounded-full px-3 font-medium transition-colors duration-300",
               step === LAST || reduced ? "bg-primary text-primary-foreground" : "border border-input text-foreground",
             )}
           >
-            Sign and send
+            Send
           </span>
         </div>
       </article>

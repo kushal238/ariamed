@@ -8,7 +8,7 @@ const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["nor
 const mono = JetBrains_Mono({ subsets: ["latin"], weight: "500", variable: "--font-mono" });
 
 const DESCRIPTION =
-  "Aria listens to the consultation, drafts the prescription for you to review, and keeps every visit on file for you and the patient. Built for clinics in India.";
+  "You talk to your patient and Aria writes up a draft prescription. You fix whatever it got wrong and send it. Made for doctors who run clinics in India.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.ariamed.ai"),
@@ -21,13 +21,10 @@ export const metadata: Metadata = {
   },
   description: DESCRIPTION,
   keywords: [
+    "prescription software India",
+    "clinic software",
     "medical records",
-    "healthcare",
-    "EHR",
     "EMR",
-    "AI diagnosis",
-    "patient management",
-    "telehealth",
   ],
   authors: [{ name: "Aria Healthcare" }],
   creator: "Aria Healthcare",
