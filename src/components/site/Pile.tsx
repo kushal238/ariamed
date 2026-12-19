@@ -7,9 +7,9 @@ import { Heartbeat } from "./HeroDemo";
 /**
  * A day of handwritten prescriptions. Scrolling drops sixty slips over the
  * line until the screen is all paper, then they're pulled into the doctor's
- * phone. One consultation then plays the way it really goes: the phone records
- * while they talk, recording stops, the prescription fills in. Under reduced
- * motion it's laid out still, with the prescription finished.
+ * phone. It records one instruction and writes the prescription, once. The
+ * instruction then keeps changing language and the prescription doesn't move.
+ * Under reduced motion it's all laid out still.
  */
 const COUNT = 60;
 const FULL_AT = 0.4; // scroll progress at which the last slip lands
@@ -110,57 +110,45 @@ const Slip = memo(function Slip({ index, state }: { index: number; state: "waiti
   );
 });
 
-// Everything on the prescription has to be said here first.
-const TALK = [
-  ["Patient", "Pet mein jalan ho rahi hai, chaar din se."],
-  ["Doctor", "Upper abdomen tender hai. Acute gastritis lag raha hai."],
-  ["Doctor", "Pantoprazole forty, one-zero-zero, nashte se pehle, five days."],
-  ["Doctor", "Chai kam karo. Five days mein theek na ho toh wapas aana."],
+// "In the morning, on an empty stomach, five days", after the medicine's name.
+const SAID = [
+  ["hi", "सुबह खाली पेट, पाँच दिन"],
+  ["te", "ఉదయం పరగడుపున, ఐదు రోజులు"],
+  ["ta", "காலையில் வெறும் வயிற்றில், ஐந்து நாள்"],
+  ["kn", "ಬೆಳಿಗ್ಗೆ ಖಾಲಿ ಹೊಟ್ಟೆಯಲ್ಲಿ, ಐದು ದಿನ"],
 ];
 
-const FIELDS = [
-  ["Complaint", "Burning in the stomach for 4 days"],
-  ["Examination", "Upper abdomen tender"],
-  ["Diagnosis", "Acute gastritis"],
-  ["Rx", "Pantoprazole 40 mg", "1-0-0, 5 days, before breakfast"],
-  ["Advice", "Less tea"],
-  ["Follow-up", "In 5 days if not better"],
-];
+// Steps: the slips land, the first language is said, the prescription is
+// written, then every later step is the next language.
+const DRAFTED = 2;
+const STEP_MS = [1100, 1300, 2600];
+const LANGUAGE_MS = 1900;
 
-// How long each step lasts: the slips landing, the four lines, then the finished prescription.
-const DRAFTED = TALK.length + 1;
-const STEP_MS = [1200, 1100, 1500, 1500, 1500, 8000];
-
-function Voice({ on }: { on: boolean }) {
+function Voice() {
   return (
-    <div aria-hidden="true" className={cn("flex h-10 items-center gap-[5px] transition-opacity duration-500", !on && "opacity-25")}>
+    <div aria-hidden="true" className="flex h-10 items-center gap-[5px]">
       {[10, 22, 34, 18, 40, 26, 14, 30, 38, 20, 12, 28, 36, 16, 24, 10].map((height, i) => (
         <span
           key={i}
           className="w-[3px] animate-voice rounded-full bg-destructive motion-reduce:animate-none"
-          style={{ height, animationDelay: `${-i * 170}ms`, animationPlayState: on ? "running" : "paused" }}
+          style={{ height, animationDelay: `${-i * 170}ms` }}
         />
       ))}
     </div>
   );
 }
 
-function Phone({ step }: { step: number }) {
-  const drafted = step === DRAFTED;
-  const appear = (order: number) => ({
-    opacity: drafted ? 1 : 0,
-    transition: drafted ? `opacity 250ms ${500 + order * 220}ms` : "none",
+function Phone({ drafted }: { drafted: boolean }) {
+  const write = (order: number) => ({
+    clipPath: drafted ? "inset(-10% -2% -10% 0)" : "inset(-10% 100% -10% 0)",
+    transition: drafted ? `clip-path 320ms ease-out ${350 + order * 200}ms` : "none",
   });
-  const seconds = 124 + step * 9;
   return (
     <div className="relative h-[min(540px,calc(100vh-300px))] w-[272px] overflow-hidden rounded-[44px] border-[9px] border-foreground bg-background shadow-soft motion-reduce:h-[540px] lg:h-[min(600px,calc(100vh-130px))] lg:w-[300px]">
       <div className="flex h-full flex-col items-center justify-center gap-5 px-6">
         <div className="flex items-center gap-2 text-[13px] text-[#4A463F]">
           <span className="h-[9px] w-[9px] animate-pulse rounded-full bg-destructive" />
           Recording
-        </div>
-        <div className="font-mono text-[46px] font-medium leading-none">
-          {`0${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`}
         </div>
         <Heartbeat />
       </div>
@@ -176,23 +164,19 @@ function Phone({ step }: { step: number }) {
         <div className="border-b border-border py-2 text-xs">
           <span className="text-muted-foreground">Patient</span> Asha Rao, 34 F
         </div>
-        <dl className="flex flex-1 flex-col justify-evenly">
-          {FIELDS.map(([label, value, detail], i) => (
-            <div
-              key={label}
-              // A short phone keeps the diagnosis, the medicine and the follow-up.
-              className={cn(["Complaint", "Examination", "Advice"].includes(label) && "max-lg:[@media(max-height:780px)]:hidden")}
-              style={appear(i)}
-            >
-              <dt className={label === "Rx" ? "font-serif text-xl italic leading-none text-muted-foreground" : "text-[11px] text-muted-foreground"}>{label}</dt>
-              <dd className={cn("m-0 text-[14px] leading-snug", detail && "mt-1 text-[15px] font-medium")}>
-                {value}
-                {detail && <div className="text-[13px] font-normal text-[#4A463F]">{detail}</div>}
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <div className="flex items-center justify-between border-t border-border pt-3 text-[11px] text-muted-foreground" style={appear(FIELDS.length)}>
+        <div className="my-auto">
+          <div className="font-serif text-2xl italic leading-none text-muted-foreground max-lg:[@media(max-height:780px)]:hidden">Rx</div>
+          <div className="mt-3 text-[17px] font-medium" style={write(0)}>
+            Pantoprazole 40 mg
+          </div>
+          <div className="mt-2 font-serif text-[100px] leading-[0.95] tracking-[-0.03em] lg:text-[104px] max-lg:[@media(max-height:780px)]:mt-0 max-lg:[@media(max-height:780px)]:text-[60px]" style={write(1)}>
+            1-0-0
+          </div>
+          <div className="mt-3 font-serif text-[28px] leading-[1.15] text-primary max-lg:[@media(max-height:780px)]:mt-1 max-lg:[@media(max-height:780px)]:text-[20px]" style={write(2)}>
+            5 days, on an empty stomach
+          </div>
+        </div>
+        <div className="flex items-center justify-between border-t border-border pt-3 text-[11px] text-muted-foreground" style={write(3)}>
           <span>Ready for you to check</span>
           <span className="inline-flex h-8 items-center rounded-full bg-primary px-4 text-xs font-medium text-primary-foreground">Send</span>
         </div>
@@ -267,11 +251,13 @@ export function Pile() {
 
   useEffect(() => {
     if (!talking) return;
-    const timer = setTimeout(() => setStep((step + 1) % STEP_MS.length), STEP_MS[step]);
+    const timer = setTimeout(() => setStep(step + 1), STEP_MS[step] ?? LANGUAGE_MS);
     return () => {
       clearTimeout(timer);
     };
   }, [talking, step]);
+
+  const language = Math.max(0, step - DRAFTED) % SAID.length;
 
   // Both wait under the full pile, so they're only seen once the slips go in.
   const revealed = down === COUNT ? "opacity-100" : "opacity-0";
@@ -293,29 +279,31 @@ export function Pile() {
         </h2>
         <div
           className={cn(
-            "absolute inset-x-5 top-[96px] flex flex-col items-center text-center motion-reduce:static motion-reduce:order-2 lg:inset-x-auto lg:left-[calc(50vw-544px)] lg:top-[calc(50%+36px)] lg:-translate-y-1/2 lg:items-start lg:text-left lg:motion-reduce:translate-y-0 lg:motion-reduce:items-center",
+            "absolute inset-x-5 top-[96px] flex flex-col items-center text-center motion-reduce:static motion-reduce:order-2 lg:inset-x-auto lg:left-[max(32px,calc(50vw-544px))] lg:top-[calc(50%+36px)] lg:-translate-y-1/2 lg:items-start lg:text-left lg:motion-reduce:translate-y-0 lg:motion-reduce:items-center",
             revealed,
           )}
         >
           <h2 className="font-serif text-[60px] leading-none tracking-[-0.02em] lg:text-[128px]">Just talk.</h2>
           <div className="mt-3 lg:mt-10">
-            <Voice on={step < DRAFTED} />
+            <Voice />
           </div>
-          {/* A phone has room for the line being said; a desktop keeps the whole conversation. */}
-          <div className="mt-2 grid max-w-[330px] text-[17px] leading-snug lg:mt-6 lg:flex lg:max-w-[500px] lg:flex-col lg:gap-3 lg:text-[21px] motion-reduce:flex motion-reduce:flex-col motion-reduce:gap-3">
-            {TALK.map(([who, words], i) => (
-              <p
-                key={words}
-                data-said={i < step}
-                className={cn(
-                  "col-start-1 row-start-1 transition-opacity duration-300",
-                  i < step ? "opacity-100" : "opacity-0",
-                  i < Math.min(step, TALK.length) - 1 && "max-lg:opacity-0 max-lg:duration-0 motion-reduce:!opacity-100",
-                )}
-              >
-                <span className="text-muted-foreground">{who}</span>&nbsp; {words}
-              </p>
-            ))}
+          <div className="mt-2 text-[19px] leading-[1.4] lg:mt-6 lg:text-[34px]">
+            <p className={cn("transition-opacity duration-300", step === 0 && "opacity-0")}>Pantoprazole forty,</p>
+            <div className="grid motion-reduce:block">
+              {SAID.map(([lang, words], i) => (
+                <p
+                  key={lang}
+                  lang={lang}
+                  data-said={step > 0 && i === language}
+                  className={cn(
+                    "col-start-1 row-start-1 whitespace-nowrap transition-opacity motion-reduce:opacity-100",
+                    step > 0 && i === language ? "opacity-100 duration-300" : "opacity-0 duration-100",
+                  )}
+                >
+                  {words}
+                </p>
+              ))}
+            </div>
           </div>
         </div>
         <div
@@ -323,7 +311,7 @@ export function Pile() {
           aria-hidden="true"
           className={cn("absolute left-[--phone-x] top-[--phone-y] -translate-x-1/2 -translate-y-1/2 motion-reduce:static motion-reduce:order-3 motion-reduce:translate-x-0 motion-reduce:translate-y-0", revealed)}
         >
-          <Phone step={step} />
+          <Phone drafted={step >= DRAFTED} />
         </div>
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 motion-reduce:relative motion-reduce:order-1 motion-reduce:h-[70vh] motion-reduce:w-full motion-reduce:overflow-hidden">
           {SLIPS.map((_, i) => (

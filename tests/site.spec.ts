@@ -75,34 +75,29 @@ test.describe("front page", () => {
     await scrollTo(0.95);
     await expect.poll(leftovers).toBe(0);
     await expect(pile.locator("[data-phone]")).toBeInViewport({ ratio: 1 });
-    // Without any more scrolling, they talk first and the prescription follows.
+    // Without any more scrolling, the prescription is written once and stays
+    // while the same instruction goes through all four languages.
     const sheet = pile.locator("[data-sheet]");
     await scrollTo(0);
     await scrollTo(0.95);
     await expect(sheet).toHaveAttribute("data-sheet", "false");
-    await expect(sheet).toHaveAttribute("data-sheet", "true", { timeout: 10_000 });
-    await expect(pile.locator('[data-said="true"]')).toHaveCount(4);
-    // The words never run into the phone, down to the smallest screens.
-    for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
+    for (const lang of ["hi", "te", "ta", "kn", "hi"]) {
+      await expect(pile.locator('[data-said="true"]')).toHaveAttribute("lang", lang);
+      if (lang !== "hi") await expect(sheet).toHaveAttribute("data-sheet", "true");
+    }
+    await expect(sheet).toHaveAttribute("data-sheet", "true");
+    // The words never run into the phone or off the screen.
+    for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }, { width: 1024, height: 700 }, { width: 1440, height: 900 }]) {
       await page.setViewportSize(size);
-      const phoneTop = (await pile.locator("[data-phone]").boundingBox())!.y;
+      const phone = (await pile.locator("[data-phone]").boundingBox())!;
       for (const line of await pile.locator("[data-said]").all()) {
         const box = (await line.boundingBox())!;
-        expect(box.y + box.height).toBeLessThanOrEqual(phoneTop);
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        if (size.width < 1024) {
+          expect(box.y + box.height).toBeLessThanOrEqual(phone.y);
+          expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+        } else expect(box.x + box.width).toBeLessThanOrEqual(phone.x);
       }
-    }
-    const spoken = (await pile.locator("[data-said]").allTextContents()).join(" ");
-    for (const [written, said] of [
-      ["Burning in the stomach for 4 days", "Pet mein jalan ho rahi hai, chaar din se"],
-      ["Upper abdomen tender", "Upper abdomen tender hai"],
-      ["Acute gastritis", "Acute gastritis"],
-      ["Pantoprazole 40 mg", "Pantoprazole forty"],
-      ["1-0-0, 5 days, before breakfast", "one-zero-zero, nashte se pehle, five days"],
-      ["Less tea", "Chai kam karo"],
-      ["In 5 days if not better", "Five days mein theek na ho toh wapas aana"],
-    ]) {
-      await expect(sheet).toContainText(written);
-      expect(spoken).toContain(said);
     }
     await scrollTo(0);
     await expect(pile.locator('[data-slip="waiting"]')).toHaveCount(60);
