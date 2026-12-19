@@ -23,21 +23,21 @@ export function AccessForm({ className }: { className?: string }) {
         body: JSON.stringify({ email, website }),
       });
       if (res.status === 429) {
-        setState({ kind: "error", message: "Too many requests. Wait a minute and try again." });
+        setState({ kind: "error", message: "That's too many in a row. Wait a minute and try again." });
         return;
       }
       if (!res.ok) throw new Error(`Request failed (${res.status})`);
       setState({ kind: "done", email });
       form.reset();
     } catch {
-      setState({ kind: "error", message: "That didn't go through. Check the address and try again." });
+      setState({ kind: "error", message: "Sorry, that didn't go through. Check your email address and try again." });
     }
   }
 
   if (state.kind === "done") {
     return (
       <p role="status" className={cn("text-[#4A463F]", className)}>
-        Thanks. We&apos;ll write to you at <span className="font-medium text-foreground">{state.email}</span>.
+        Got it, thanks. We&apos;ll write to you at <span className="font-medium text-foreground">{state.email}</span>.
       </p>
     );
   }
@@ -61,9 +61,9 @@ export function AccessForm({ className }: { className?: string }) {
           autoComplete="email"
           placeholder="doctor@clinic.in"
           disabled={state.kind === "sending"}
-          className="h-12 flex-1 rounded-full border border-input bg-card px-3.5 text-[15px] text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-12 w-full shrink-0 rounded-full sm:w-auto sm:min-w-0 sm:flex-1 sm:shrink border border-input bg-card px-3.5 text-[15px] text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
-        <PillButton type="submit" disabled={state.kind === "sending"} className="h-12 text-[15px]">
+        <PillButton type="submit" disabled={state.kind === "sending"} className="h-12 justify-center text-[15px]">
           {state.kind === "sending" ? "Sending…" : "Request access"}
         </PillButton>
       </div>

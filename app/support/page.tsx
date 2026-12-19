@@ -7,7 +7,7 @@ import { Section } from "@/components/site/Section";
 // The App Store listing's support URL points here.
 export const metadata: Metadata = {
   title: "Support",
-  description: "Get help with Aria, the prescription app for clinics in India.",
+  description: "How to get help with Aria, and what happens to your data.",
 };
 
 const SUPPORT_EMAIL = "support@ariamed.ai";
@@ -29,25 +29,30 @@ export default function SupportPage() {
                 <a href={`mailto:${SUPPORT_EMAIL}`} className="font-medium text-foreground underline underline-offset-4">
                   {SUPPORT_EMAIL}
                 </a>{" "}
-                with your question and the email address you use to sign in.
+                from the address you sign in with and tell us what went wrong.
               </p>
-              <p>Never send patient details by email.</p>
+              <p>Please don&apos;t put patient details in the email. No names, no photos of prescriptions.</p>
             </section>
             <section className="flex flex-col gap-3">
               <h2 className="text-xl font-medium text-foreground">What Aria is</h2>
               <p>
-                Aria is a prescription app for doctors in India. It records the consultation with the patient&apos;s
-                consent, drafts the prescription for the doctor to review and sign, and sends it to the patient as a PDF.
+                Aria is a prescription app for doctors in India. If the patient agrees, it records the consultation and
+                drafts the prescription. The doctor fixes anything that&apos;s wrong and sends it, which saves it to the
+                patient&apos;s record with that doctor.
+              </p>
+              <p>
+                Aria doesn&apos;t send anything to the patient. The doctor shares the PDF, downloads it or prints it.
               </p>
             </section>
             <section className="flex flex-col gap-3">
               <h2 className="text-xl font-medium text-foreground">Your data</h2>
               <p>
-                Read how we handle personal and clinical information in our{" "}
+                Records are stored in the United States. You can read how we handle personal and medical information in
+                our{" "}
                 <Link href="/privacy" className="font-medium text-foreground underline underline-offset-4">
                   privacy policy
                 </Link>
-                . To delete your account, email us from the address you sign in with.
+                . If you want your account deleted, email us from the address you sign in with.
               </p>
             </section>
           </div>
