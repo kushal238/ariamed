@@ -107,7 +107,7 @@ test.describe("front page", () => {
     await expect(pile.locator('[data-slip="waiting"]')).toHaveCount(60);
   });
 
-  test("scrolling stops for two seconds once the slips are in the phone, once", async ({ page }) => {
+  test("scrolling stops until the prescription is written, each time down from the top", async ({ page }) => {
     await page.goto("/");
     const pile = page.locator("[data-pile]");
     const y = () => page.evaluate(() => window.scrollY);
@@ -116,15 +116,20 @@ test.describe("front page", () => {
     await expect(page.locator("html")).toHaveCSS("overflow-y", "hidden");
     const start = Date.now();
     const stopped = await y();
-    while (Date.now() - start < 3000) await page.mouse.wheel(0, 600);
+    while (Date.now() - start < 4000) await page.mouse.wheel(0, 600);
+    await expect(pile.locator("[data-sheet]")).toHaveAttribute("data-sheet", "true");
     expect(Math.abs((await y()) - stopped)).toBeLessThan(5);
     await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden");
     await page.mouse.wheel(0, 600);
     await expect.poll(y).toBeGreaterThan(stopped + 300);
-    // Back up and down again: no second stop.
+    // Back up a little and down again: no second stop.
     while ((await pile.getAttribute("data-pile")) === "kept") await page.mouse.wheel(0, -300);
     while ((await pile.getAttribute("data-pile")) !== "kept") await page.mouse.wheel(0, 300);
     await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden");
+    // From the top, for the next person being shown it: it stops again.
+    while ((await pile.getAttribute("data-pile")) !== "0") await page.mouse.wheel(0, -600);
+    while ((await pile.getAttribute("data-pile")) !== "kept") await page.mouse.wheel(0, 300);
+    await expect(page.locator("html")).toHaveCSS("overflow-y", "hidden");
   });
 
   test("Request access goes to the form without stopping on the way", async ({ page }) => {
@@ -132,6 +137,12 @@ test.describe("front page", () => {
     await page.getByRole("banner").getByRole("link", { name: "Request access" }).click();
     await expect(page.locator("#access input[type=email]")).toBeInViewport({ timeout: 4000 });
     await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden");
+    // Scrolling through it themselves afterwards still stops.
+    const pile = page.locator("[data-pile]");
+    await page.mouse.move(600, 400);
+    while ((await pile.getAttribute("data-pile")) !== "0") await page.mouse.wheel(0, -600);
+    while ((await pile.getAttribute("data-pile")) !== "kept") await page.mouse.wheel(0, 300);
+    await expect(page.locator("html")).toHaveCSS("overflow-y", "hidden");
   });
 
   test("with reduced motion the pile is still and takes no extra scrolling", async ({ browser }) => {

@@ -13,7 +13,8 @@ import { cn } from "@/lib/utils";
 const COUNT = 60;
 const FULL_AT = 0.4; // scroll progress at which the last slip lands
 const KEEP_AT = 0.45;
-const HOLD_MS = 3500; // scrolling stops for the slips, then two seconds more
+const HOLD_MS = 4500; // scrolling stops until the prescription is written, and a beat more
+const INPUTS = ["wheel", "touchstart", "pointerdown", "keydown"];
 
 // Seeded, so the server and the browser draw the same pile.
 function random(seed: number) {
@@ -268,7 +269,8 @@ export function Pile() {
     }
     let frame = 0;
     let last = 0;
-    let held = false; // once per visit
+    let held = false; // once each time down from the top
+    let jumping = false;
     let release = 0;
     const page = document.documentElement.style;
     const hold = (y: number) => {
@@ -281,9 +283,12 @@ export function Pile() {
     const letGo = () => {
       page.overflow = page.paddingRight = "";
     };
-    // "Request access" goes straight to the form.
+    // "Request access" goes straight to the form, until they scroll themselves.
     const onClick = (event: MouseEvent) => {
-      if ((event.target as Element).closest?.('a[href*="#"]')) held = true;
+      if ((event.target as Element).closest?.('a[href*="#"]')) jumping = true;
+    };
+    const onInput = () => {
+      jumping = false;
     };
     const update = () => {
       frame = 0;
@@ -294,8 +299,9 @@ export function Pile() {
       setKept(progress >= KEEP_AT);
       setTalking(progress >= KEEP_AT && bottom > 0);
       if (progress < KEEP_AT) setStep(0);
+      if (progress === 0) held = false;
       // Only for someone scrolling through; a jump from far above is left alone.
-      if (!held && progress >= KEEP_AT && last < KEEP_AT && last > KEEP_AT - 0.3) {
+      if (!held && !jumping && progress >= KEEP_AT && last < KEEP_AT && last > KEEP_AT - 0.3) {
         hold(window.scrollY + top + (KEEP_AT + 0.005) * (height - window.innerHeight));
       }
       last = progress;
@@ -307,11 +313,13 @@ export function Pile() {
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
     document.addEventListener("click", onClick);
+    for (const input of INPUTS) window.addEventListener(input, onInput, { passive: true });
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
       document.removeEventListener("click", onClick);
+      for (const input of INPUTS) window.removeEventListener(input, onInput);
       clearTimeout(release);
       letGo();
     };
