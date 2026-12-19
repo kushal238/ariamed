@@ -71,6 +71,7 @@ test.describe("front page", () => {
     const leftovers = () => pile.locator("[data-slip]").evaluateAll((slips) => slips.filter((s) => getComputedStyle(s).opacity !== "0").length);
     await expect(pile.locator("[data-phone]")).toBeInViewport({ ratio: 1 });
     await expect.poll(leftovers).toBe(0);
+    for (const written of ["Pantoprazole 40 mg tablet", "1-0-0", "5 days", "On an empty stomach"]) await expect(pile.getByText(written, { exact: true })).toHaveCount(1);
     await page.setViewportSize({ width: 390, height: 844 });
     await scrollTo(0.95);
     await expect.poll(leftovers).toBe(0);
@@ -89,10 +90,13 @@ test.describe("front page", () => {
     // The words never run into the phone or off the screen.
     for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }, { width: 1024, height: 700 }, { width: 1440, height: 900 }]) {
       await page.setViewportSize(size);
+      await scrollTo(0.95);
       const phone = (await pile.locator("[data-phone]").boundingBox())!;
       for (const line of await pile.locator("[data-said]").all()) {
         const box = (await line.boundingBox())!;
         expect(box.x).toBeGreaterThanOrEqual(0);
+        // A short phone screen crops the phone's lower half, never the dose.
+        await expect(pile.getByText("1-0-0", { exact: true })).toBeInViewport({ ratio: 1 });
         if (size.width < 1024) {
           expect(box.y + box.height).toBeLessThanOrEqual(phone.y);
           expect(box.x + box.width).toBeLessThanOrEqual(size.width);

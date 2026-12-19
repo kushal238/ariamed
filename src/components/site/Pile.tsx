@@ -1,8 +1,7 @@
 "use client";
 
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState, type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
-import { Heartbeat } from "./HeroDemo";
 
 /**
  * A day of handwritten prescriptions. Scrolling drops sixty slips over the
@@ -138,48 +137,117 @@ function Voice() {
   );
 }
 
-function Phone({ drafted }: { drafted: boolean }) {
-  const write = (order: number) => ({
-    clipPath: drafted ? "inset(-10% -2% -10% 0)" : "inset(-10% 100% -10% 0)",
-    transition: drafted ? `clip-path 320ms ease-out ${350 + order * 200}ms` : "none",
-  });
+function StatusBar() {
   return (
-    <div className="relative h-[min(540px,calc(100vh-300px))] w-[272px] overflow-hidden rounded-[44px] border-[9px] border-foreground bg-background shadow-soft motion-reduce:h-[540px] lg:h-[min(600px,calc(100vh-130px))] lg:w-[300px]">
-      <div className="flex h-full flex-col items-center justify-center gap-5 px-6">
-        <div className="flex items-center gap-2 text-[13px] text-[#4A463F]">
-          <span className="h-[9px] w-[9px] animate-pulse rounded-full bg-destructive" />
-          Recording
-        </div>
-        <Heartbeat />
+    <div className="relative flex h-11 shrink-0 items-center justify-between px-6 pt-1 text-[12px] font-semibold">
+      <span>9:41</span>
+      <span className="absolute left-1/2 top-2.5 h-[23px] w-[80px] -translate-x-1/2 rounded-full bg-black" />
+      <svg width="50" height="11" viewBox="0 0 50 11" fill="currentColor">
+        <path d="M0 7.5h2.4V11H0zM3.7 5.5h2.4V11H3.7zM7.4 3h2.4v8H7.4zM11.1 0h2.4v11h-2.4z" />
+        <path d="M18 3.6a8.6 8.6 0 0 1 11.6 0M20 6a5.6 5.6 0 0 1 7.6 0M22.2 8.3a2.6 2.6 0 0 1 3.2 0" fill="none" stroke="currentColor" strokeWidth="1.6" />
+        <rect x="33.5" y=".5" width="14" height="10" rx="3" fill="none" stroke="currentColor" opacity=".4" />
+        <path d="M35 2h11v7H35zM48.6 3.8v3.4c1-.3 1-3.1 0-3.4z" />
+      </svg>
+    </div>
+  );
+}
+
+const Back = () => (
+  <svg width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M7.5 1.5l-6 6 6 6" />
+  </svg>
+);
+
+/** A filled-in form field from the app, its label sitting on the border. */
+function Field({ label, value, style }: { label: string; value: string; style: CSSProperties }) {
+  return (
+    <div className="relative min-w-0 flex-1 rounded-[7px] border border-input px-2.5 py-[9px] text-[13px] leading-tight">
+      <span className="absolute -top-[7px] left-1.5 bg-card px-1 text-[9.5px] text-muted-foreground">{label}</span>
+      <div className="whitespace-nowrap" style={style}>
+        {value}
       </div>
-      <div
-        data-sheet={drafted}
-        className="absolute inset-0 flex flex-col bg-card px-5 pb-5 pt-7 transition-transform duration-500 ease-out max-lg:[@media(max-height:780px)]:pb-4 max-lg:[@media(max-height:780px)]:pt-5"
-        style={{ transform: drafted ? "none" : "translateY(101%)" }}
-      >
-        <div className="flex items-end justify-between border-b border-foreground pb-2.5 max-lg:[@media(max-height:780px)]:hidden">
-          <div className="font-serif text-xl leading-none">Dr Priya Sharma</div>
-          <div className="text-[11px] text-muted-foreground">3 Sep 2026</div>
+    </div>
+  );
+}
+
+const SectionLabel = ({ children }: { children: string }) => (
+  <div className="text-[9.5px] font-medium uppercase tracking-[0.06em] text-muted-foreground">{children}</div>
+);
+
+/** The doctor app's own recording and new prescription screens. Keep them matching the app. */
+function Phone({ drafted, seconds }: { drafted: boolean; seconds: number }) {
+  const fill = (order: number) => ({
+    opacity: drafted ? 1 : 0,
+    transition: drafted ? `opacity 200ms ${450 + order * 170}ms` : "none",
+  });
+  const button = "absolute w-[3px] rounded-sm bg-[#3A3835]";
+  return (
+    <div className="relative h-[540px] w-[276px] rounded-[48px] bg-black p-[9px] shadow-[0_0_0_2px_#57534C,0_30px_60px_-25px_rgba(28,27,25,0.55)] lg:h-[min(612px,calc(100vh-120px))] lg:w-[300px]">
+      <span className={cn(button, "-left-[4px] top-[96px] h-6")} />
+      <span className={cn(button, "-left-[4px] top-[138px] h-11")} />
+      <span className={cn(button, "-left-[4px] top-[192px] h-11")} />
+      <span className={cn(button, "-right-[4px] top-[156px] h-16")} />
+      <div className="relative h-full overflow-hidden rounded-[39px] bg-background">
+        <StatusBar />
+        <div className="flex h-9 items-center px-4">
+          <Back />
         </div>
-        <div className="border-b border-border py-2 text-xs">
-          <span className="text-muted-foreground">Patient</span> Asha Rao, 34 F
-        </div>
-        <div className="my-auto">
-          <div className="font-serif text-2xl italic leading-none text-muted-foreground max-lg:[@media(max-height:780px)]:hidden">Rx</div>
-          <div className="mt-3 text-[17px] font-medium" style={write(0)}>
-            Pantoprazole 40 mg
+        <div className="flex flex-col items-center px-4 pt-8">
+          <div className="flex items-center gap-2 text-[13px] text-destructive">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-destructive ring-4 ring-destructive/20" />
+            Recording
           </div>
-          <div className="mt-2 font-serif text-[100px] leading-[0.95] tracking-[-0.03em] lg:text-[104px] max-lg:[@media(max-height:780px)]:mt-0 max-lg:[@media(max-height:780px)]:text-[60px]" style={write(1)}>
-            1-0-0
+          <div className="mt-6">
+            <Voice />
           </div>
-          <div className="mt-3 font-serif text-[28px] leading-[1.15] text-primary max-lg:[@media(max-height:780px)]:mt-1 max-lg:[@media(max-height:780px)]:text-[20px]" style={write(2)}>
-            5 days, on an empty stomach
+          <div className="mt-5 text-[46px] font-medium leading-none tabular-nums">{`00:${seconds}`}</div>
+          <p className="mt-5 text-center text-[11.5px] leading-snug text-muted-foreground">
+            Speak naturally with your patient. Keep Aria open until you stop.
+          </p>
+          <div className="mt-7 flex h-11 w-full items-center justify-center rounded-[7px] bg-primary text-[13.5px] font-semibold text-primary-foreground">
+            Stop and draft prescription
           </div>
         </div>
-        <div className="flex items-center justify-between border-t border-border pt-3 text-[11px] text-muted-foreground" style={write(3)}>
-          <span>Ready for you to check</span>
-          <span className="inline-flex h-8 items-center rounded-full bg-primary px-4 text-xs font-medium text-primary-foreground">Send</span>
+
+        {/* The draft slides in from the right, the way the app opens it. */}
+        <div
+          data-sheet={drafted}
+          className="absolute inset-0 bg-background transition-transform duration-500 ease-out"
+          style={{ transform: drafted ? "none" : "translateX(101%)" }}
+        >
+          <StatusBar />
+          <div className="flex h-9 items-center gap-6 border-b border-border px-4 text-[14px] font-semibold">
+            <Back />
+            New prescription
+          </div>
+          <div className="px-4 pt-3.5">
+            <div className="font-serif text-[26px] leading-none">Asha Rao</div>
+            <div className="mt-1.5 text-[11.5px] text-muted-foreground">34 years</div>
+            <p className="mb-4 mt-2 whitespace-nowrap text-[10px] text-muted-foreground lg:text-[11px]">Drafted from the consultation. Check each field.</p>
+            <SectionLabel>Rx</SectionLabel>
+            <div className="mt-2 rounded-[7px] border border-border bg-card p-3">
+              <div className="mb-4 flex justify-between text-[11px] text-muted-foreground">
+                <span>Medication 1</span>
+                <span className="font-medium">Remove</span>
+              </div>
+              <div className="flex flex-col gap-3">
+                <Field label="Medication name" value="Pantoprazole 40 mg tablet" style={fill(0)} />
+                <div className="flex gap-2">
+                  <Field label="Dosage" value="1 tablet" style={fill(1)} />
+                  <Field label="Frequency" value="1-0-0" style={fill(2)} />
+                </div>
+                <Field label="Duration" value="5 days" style={fill(3)} />
+                <Field label="Instructions" value="On an empty stomach" style={fill(4)} />
+              </div>
+            </div>
+            <div className="my-4 pl-2 text-[12.5px] font-medium text-primary">Add medication</div>
+            <SectionLabel>Investigations</SectionLabel>
+            <div className="mb-4 mt-2 h-14 rounded-[7px] border border-input bg-card px-3 py-2.5 text-[13px] text-muted-foreground/70">Investigations</div>
+            <SectionLabel>Advice</SectionLabel>
+            <div className="mt-2 h-14 rounded-[7px] border border-input bg-card px-3 py-2.5 text-[13px] text-muted-foreground/70">Advice</div>
+          </div>
         </div>
+        <span className="absolute bottom-2 left-1/2 h-1 w-[100px] -translate-x-1/2 rounded-full bg-foreground" />
       </div>
     </div>
   );
@@ -266,7 +334,7 @@ export function Pile() {
     <section
       ref={section}
       data-pile={kept ? "kept" : down}
-      className="h-[640vh] [--phone-x:50vw] [--phone-y:calc(100vh-24px-min(270px,50vh-150px))] motion-reduce:h-auto lg:[--phone-x:calc(50vw+290px)] lg:[--phone-y:calc(50vh+36px)]"
+      className="h-[640vh] [--phone-x:50vw] [--phone-y:max(546px,calc(100vh-294px))] motion-reduce:h-auto lg:[--phone-x:calc(50vw+290px)] lg:[--phone-y:calc(50vh+36px)]"
     >
       <div className="sticky top-0 flex h-screen items-center justify-center overflow-hidden motion-reduce:static motion-reduce:h-auto motion-reduce:flex-col motion-reduce:gap-16 motion-reduce:pb-20">
         <h2
@@ -311,7 +379,7 @@ export function Pile() {
           aria-hidden="true"
           className={cn("absolute left-[--phone-x] top-[--phone-y] -translate-x-1/2 -translate-y-1/2 motion-reduce:static motion-reduce:order-3 motion-reduce:translate-x-0 motion-reduce:translate-y-0", revealed)}
         >
-          <Phone drafted={step >= DRAFTED} />
+          <Phone drafted={step >= DRAFTED} seconds={Math.min(12, 10 + step)} />
         </div>
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 motion-reduce:relative motion-reduce:order-1 motion-reduce:h-[70vh] motion-reduce:w-full motion-reduce:overflow-hidden">
           {SLIPS.map((_, i) => (
