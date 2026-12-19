@@ -63,7 +63,7 @@ test.describe("front page", () => {
         const top = el.getBoundingClientRect().top + window.scrollY;
         window.scrollTo({ top: top + p * (el.clientHeight - window.innerHeight), behavior: "instant" });
       }, progress);
-    await scrollTo(0.5);
+    await scrollTo(0.43);
     await expect(pile.locator('[data-slip="down"]')).toHaveCount(60);
     await scrollTo(0.95);
     await expect(pile.locator('[data-slip="kept"]')).toHaveCount(60);
@@ -75,10 +75,34 @@ test.describe("front page", () => {
     await scrollTo(0.95);
     await expect.poll(leftovers).toBe(0);
     await expect(pile.locator("[data-phone]")).toBeInViewport({ ratio: 1 });
-    // Without any more scrolling, each patient comes up in their own language.
-    for (const [said, written] of [["రాత్రి ఒకటి", "One at night"], ["சாப்பாட்டுக்கு முன்", "Before food"], ["ನೋವಿದ್ದರೆ ಮಾತ್ರ", "Only if it hurts"], ["खाने के बाद", "After food"]]) {
-      await expect(pile.getByText(said)).toHaveCSS("opacity", "1");
-      await expect(pile.locator('[data-behind="0"]')).toContainText(written);
+    // Without any more scrolling, they talk first and the prescription follows.
+    const sheet = pile.locator("[data-sheet]");
+    await scrollTo(0);
+    await scrollTo(0.95);
+    await expect(sheet).toHaveAttribute("data-sheet", "false");
+    await expect(sheet).toHaveAttribute("data-sheet", "true", { timeout: 10_000 });
+    await expect(pile.locator('[data-said="true"]')).toHaveCount(4);
+    // The words never run into the phone, down to the smallest screens.
+    for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
+      await page.setViewportSize(size);
+      const phoneTop = (await pile.locator("[data-phone]").boundingBox())!.y;
+      for (const line of await pile.locator("[data-said]").all()) {
+        const box = (await line.boundingBox())!;
+        expect(box.y + box.height).toBeLessThanOrEqual(phoneTop);
+      }
+    }
+    const spoken = (await pile.locator("[data-said]").allTextContents()).join(" ");
+    for (const [written, said] of [
+      ["Burning in the stomach for 4 days", "Pet mein jalan ho rahi hai, chaar din se"],
+      ["Upper abdomen tender", "Upper abdomen tender hai"],
+      ["Acute gastritis", "Acute gastritis"],
+      ["Pantoprazole 40 mg", "Pantoprazole forty"],
+      ["1-0-0, 5 days, before breakfast", "one-zero-zero, nashte se pehle, five days"],
+      ["Less tea", "Chai kam karo"],
+      ["In 5 days if not better", "Five days mein theek na ho toh wapas aana"],
+    ]) {
+      await expect(sheet).toContainText(written);
+      expect(spoken).toContain(said);
     }
     await scrollTo(0);
     await expect(pile.locator('[data-slip="waiting"]')).toHaveCount(60);

@@ -2,19 +2,18 @@
 
 import { memo, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { Heartbeat } from "./HeroDemo";
 
 /**
  * A day of handwritten prescriptions. Scrolling drops sixty slips over the
  * line until the screen is all paper, then they're pulled into the doctor's
- * phone. The phone then works through patients on a timer: each is spoken to in
- * their own language and their prescription writes itself, landing on a neat
- * stack. Under reduced motion it's laid out still, with the first patient.
+ * phone. One consultation then plays the way it really goes: the phone records
+ * while they talk, recording stops, the prescription fills in. Under reduced
+ * motion it's laid out still, with the prescription finished.
  */
 const COUNT = 60;
-const FULL_AT = 0.48; // scroll progress at which the last slip lands
-const KEEP_AT = 0.54;
-const TURN_MS = 2400;
-const FIRST_TURN_MS = 2800; // the slips take the first 1.5 seconds
+const FULL_AT = 0.4; // scroll progress at which the last slip lands
+const KEEP_AT = 0.45;
 const HOLD_MS = 3500; // scrolling stops for the slips, then two seconds more
 
 // Seeded, so the server and the browser draw the same pile.
@@ -111,70 +110,93 @@ const Slip = memo(function Slip({ index, state }: { index: number; state: "waiti
   );
 });
 
-// What's said beside the phone is the teal line on it.
-const PATIENTS = [
-  { lang: "hi", said: "खाने के बाद", who: "Female, 34", diagnosis: "Viral fever", medicine: "Paracetamol 650 mg", dose: "1-0-1", written: "After food" },
-  { lang: "te", said: "రాత్రి ఒకటి", who: "Male, 27", diagnosis: "Allergic rhinitis", medicine: "Cetirizine 10 mg", dose: "0-0-1", written: "One at night" },
-  { lang: "ta", said: "சாப்பாட்டுக்கு முன்", who: "Male, 52", diagnosis: "Acute gastritis", medicine: "Pantoprazole 40 mg", dose: "1-0-0", written: "Before food" },
-  { lang: "kn", said: "ನೋವಿದ್ದರೆ ಮಾತ್ರ", who: "Female, 41", diagnosis: "Tension headache", medicine: "Paracetamol 500 mg", dose: "SOS", written: "Only if it hurts" },
+// Everything on the prescription has to be said here first.
+const TALK = [
+  ["Patient", "Pet mein jalan ho rahi hai, chaar din se."],
+  ["Doctor", "Upper abdomen tender hai. Acute gastritis lag raha hai."],
+  ["Doctor", "Pantoprazole forty, one-zero-zero, nashte se pehle, five days."],
+  ["Doctor", "Chai kam karo. Five days mein theek na ho toh wapas aana."],
 ];
 
-function Voice() {
+const FIELDS = [
+  ["Complaint", "Burning in the stomach for 4 days"],
+  ["Examination", "Upper abdomen tender"],
+  ["Diagnosis", "Acute gastritis"],
+  ["Rx", "Pantoprazole 40 mg", "1-0-0, 5 days, before breakfast"],
+  ["Advice", "Less tea"],
+  ["Follow-up", "In 5 days if not better"],
+];
+
+// How long each step lasts: the slips landing, the four lines, then the finished prescription.
+const DRAFTED = TALK.length + 1;
+const STEP_MS = [1200, 1100, 1500, 1500, 1500, 8000];
+
+function Voice({ on }: { on: boolean }) {
   return (
-    <div aria-hidden="true" className="flex h-10 items-center gap-[5px]">
+    <div aria-hidden="true" className={cn("flex h-10 items-center gap-[5px] transition-opacity duration-500", !on && "opacity-25")}>
       {[10, 22, 34, 18, 40, 26, 14, 30, 38, 20, 12, 28, 36, 16, 24, 10].map((height, i) => (
         <span
           key={i}
           className="w-[3px] animate-voice rounded-full bg-destructive motion-reduce:animate-none"
-          style={{ height, animationDelay: `${-i * 170}ms` }}
+          style={{ height, animationDelay: `${-i * 170}ms`, animationPlayState: on ? "running" : "paused" }}
         />
       ))}
     </div>
   );
 }
 
-/** `behind`: 0 is being written, 1 and 2 are done and stacked, 3 is waiting below. */
-function Prescription({ patient, behind }: { patient: (typeof PATIENTS)[number]; behind: number }) {
-  const waiting = behind === 3;
-  const line = (order: number) => ({
-    clipPath: waiting ? "inset(-10% 100% -10% 0)" : "inset(-10% -2% -10% 0)",
-    transition: waiting ? "none" : `clip-path 320ms ease-out ${350 + order * 190}ms`,
+function Phone({ step }: { step: number }) {
+  const drafted = step === DRAFTED;
+  const appear = (order: number) => ({
+    opacity: drafted ? 1 : 0,
+    transition: drafted ? `opacity 250ms ${500 + order * 220}ms` : "none",
   });
+  const seconds = 124 + step * 9;
   return (
-    <div
-      data-behind={behind}
-      className="absolute inset-x-3 bottom-3 top-12 flex flex-col rounded-[26px] border border-border bg-card px-5 py-5 max-lg:[@media(max-height:780px)]:py-4"
-      style={{
-        zIndex: 3 - behind,
-        transform: waiting ? "translateY(110%)" : `translateY(${behind * -11}px) scale(${1 - behind * 0.05})`,
-        transformOrigin: "top",
-        transition: waiting ? "none" : "transform 520ms cubic-bezier(.2,.8,.2,1)",
-      }}
-    >
-      <div className="text-xs text-muted-foreground max-lg:[@media(max-height:780px)]:hidden">{patient.who}</div>
-      <div className="mt-1 border-b border-foreground pb-3 font-serif text-[28px] leading-none" style={line(0)}>
-        {patient.diagnosis}
+    <div className="relative h-[min(540px,calc(100vh-300px))] w-[272px] overflow-hidden rounded-[44px] border-[9px] border-foreground bg-background shadow-soft motion-reduce:h-[540px] lg:h-[min(600px,calc(100vh-130px))] lg:w-[300px]">
+      <div className="flex h-full flex-col items-center justify-center gap-5 px-6">
+        <div className="flex items-center gap-2 text-[13px] text-[#4A463F]">
+          <span className="h-[9px] w-[9px] animate-pulse rounded-full bg-destructive" />
+          Recording
+        </div>
+        <div className="font-mono text-[46px] font-medium leading-none">
+          {`0${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`}
+        </div>
+        <Heartbeat />
       </div>
-      <div className="mt-4 text-[15px] font-medium" style={line(1)}>
-        {patient.medicine}
+      <div
+        data-sheet={drafted}
+        className="absolute inset-0 flex flex-col bg-card px-5 pb-5 pt-7 transition-transform duration-500 ease-out max-lg:[@media(max-height:780px)]:pb-4 max-lg:[@media(max-height:780px)]:pt-5"
+        style={{ transform: drafted ? "none" : "translateY(101%)" }}
+      >
+        <div className="flex items-end justify-between border-b border-foreground pb-2.5 max-lg:[@media(max-height:780px)]:hidden">
+          <div className="font-serif text-xl leading-none">Dr Priya Sharma</div>
+          <div className="text-[11px] text-muted-foreground">3 Sep 2026</div>
+        </div>
+        <div className="border-b border-border py-2 text-xs">
+          <span className="text-muted-foreground">Patient</span> Asha Rao, 34 F
+        </div>
+        <dl className="flex flex-1 flex-col justify-evenly">
+          {FIELDS.map(([label, value, detail], i) => (
+            <div
+              key={label}
+              // A short phone keeps the diagnosis, the medicine and the follow-up.
+              className={cn(["Complaint", "Examination", "Advice"].includes(label) && "max-lg:[@media(max-height:780px)]:hidden")}
+              style={appear(i)}
+            >
+              <dt className={label === "Rx" ? "font-serif text-xl italic leading-none text-muted-foreground" : "text-[11px] text-muted-foreground"}>{label}</dt>
+              <dd className={cn("m-0 text-[14px] leading-snug", detail && "mt-1 text-[15px] font-medium")}>
+                {value}
+                {detail && <div className="text-[13px] font-normal text-[#4A463F]">{detail}</div>}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <div className="flex items-center justify-between border-t border-border pt-3 text-[11px] text-muted-foreground" style={appear(FIELDS.length)}>
+          <span>Ready for you to check</span>
+          <span className="inline-flex h-8 items-center rounded-full bg-primary px-4 text-xs font-medium text-primary-foreground">Send</span>
+        </div>
       </div>
-      <div className="mt-auto font-serif text-[100px] leading-[0.95] tracking-[-0.03em] lg:text-[104px] max-lg:[@media(max-height:780px)]:text-[60px]" style={line(2)}>
-        {patient.dose}
-      </div>
-      <div className="mb-auto mt-2 font-serif text-[32px] leading-tight text-primary max-lg:[@media(max-height:780px)]:mt-0 max-lg:[@media(max-height:780px)]:text-[26px]" style={line(3)}>
-        {patient.written}
-      </div>
-      <div className="border-t border-border pt-3 text-xs text-muted-foreground [@media(max-height:780px)]:hidden">Dr Priya Sharma</div>
-    </div>
-  );
-}
-
-function Phone({ turn }: { turn: number }) {
-  return (
-    <div className="relative h-[min(540px,calc(100vh-300px))] w-[272px] overflow-hidden rounded-[44px] border-[9px] border-foreground bg-secondary shadow-soft motion-reduce:h-[540px] lg:h-[min(600px,calc(100vh-130px))] lg:w-[300px]">
-      {PATIENTS.map((patient, i) => (
-        <Prescription key={patient.lang} patient={patient} behind={(((turn - i) % PATIENTS.length) + PATIENTS.length) % PATIENTS.length} />
-      ))}
     </div>
   );
 }
@@ -184,11 +206,12 @@ export function Pile() {
   const [down, setDown] = useState(0);
   const [kept, setKept] = useState(false);
   const [talking, setTalking] = useState(false);
-  const [turn, setTurn] = useState(0);
+  const [step, setStep] = useState(0);
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       setDown(COUNT);
+      setStep(DRAFTED);
       return;
     }
     let frame = 0;
@@ -218,6 +241,7 @@ export function Pile() {
       setDown(Math.round(COUNT * Math.min(1, progress / FULL_AT) ** 1.7));
       setKept(progress >= KEEP_AT);
       setTalking(progress >= KEEP_AT && bottom > 0);
+      if (progress < KEEP_AT) setStep(0);
       // Only for someone scrolling through; a jump from far above is left alone.
       if (!held && progress >= KEEP_AT && last < KEEP_AT && last > KEEP_AT - 0.3) {
         hold(window.scrollY + top + (KEEP_AT + 0.005) * (height - window.innerHeight));
@@ -242,13 +266,12 @@ export function Pile() {
   }, []);
 
   useEffect(() => {
-    if (!talking) {
-      setTurn(0);
-      return;
-    }
-    const timer = setTimeout(() => setTurn(turn + 1), turn === 0 ? FIRST_TURN_MS : TURN_MS);
-    return () => clearTimeout(timer);
-  }, [talking, turn]);
+    if (!talking) return;
+    const timer = setTimeout(() => setStep((step + 1) % STEP_MS.length), STEP_MS[step]);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [talking, step]);
 
   // Both wait under the full pile, so they're only seen once the slips go in.
   const revealed = down === COUNT ? "opacity-100" : "opacity-0";
@@ -257,7 +280,7 @@ export function Pile() {
     <section
       ref={section}
       data-pile={kept ? "kept" : down}
-      className="h-[540vh] [--phone-x:50vw] [--phone-y:calc(100vh-24px-min(270px,50vh-150px))] motion-reduce:h-auto lg:[--phone-x:calc(50vw+290px)] lg:[--phone-y:calc(50vh+36px)]"
+      className="h-[640vh] [--phone-x:50vw] [--phone-y:calc(100vh-24px-min(270px,50vh-150px))] motion-reduce:h-auto lg:[--phone-x:calc(50vw+290px)] lg:[--phone-y:calc(50vh+36px)]"
     >
       <div className="sticky top-0 flex h-screen items-center justify-center overflow-hidden motion-reduce:static motion-reduce:h-auto motion-reduce:flex-col motion-reduce:gap-16 motion-reduce:pb-20">
         <h2
@@ -276,16 +299,21 @@ export function Pile() {
         >
           <h2 className="font-serif text-[60px] leading-none tracking-[-0.02em] lg:text-[128px]">Just talk.</h2>
           <div className="mt-3 lg:mt-10">
-            <Voice />
+            <Voice on={step < DRAFTED} />
           </div>
-          <div className="mt-2 grid text-[30px] leading-[1.5] lg:mt-5 lg:text-[48px]">
-            {PATIENTS.map(({ lang, said }, i) => (
+          {/* A phone has room for the line being said; a desktop keeps the whole conversation. */}
+          <div className="mt-2 grid max-w-[330px] text-[17px] leading-snug lg:mt-6 lg:flex lg:max-w-[500px] lg:flex-col lg:gap-3 lg:text-[21px] motion-reduce:flex motion-reduce:flex-col motion-reduce:gap-3">
+            {TALK.map(([who, words], i) => (
               <p
-                key={lang}
-                lang={lang}
-                className={cn("col-start-1 row-start-1 transition-opacity duration-300", i === turn % PATIENTS.length ? "opacity-100" : "opacity-0")}
+                key={words}
+                data-said={i < step}
+                className={cn(
+                  "col-start-1 row-start-1 transition-opacity duration-300",
+                  i < step ? "opacity-100" : "opacity-0",
+                  i < Math.min(step, TALK.length) - 1 && "max-lg:opacity-0 max-lg:duration-0 motion-reduce:!opacity-100",
+                )}
               >
-                {said}
+                <span className="text-muted-foreground">{who}</span>&nbsp; {words}
               </p>
             ))}
           </div>
@@ -295,7 +323,7 @@ export function Pile() {
           aria-hidden="true"
           className={cn("absolute left-[--phone-x] top-[--phone-y] -translate-x-1/2 -translate-y-1/2 motion-reduce:static motion-reduce:order-3 motion-reduce:translate-x-0 motion-reduce:translate-y-0", revealed)}
         >
-          <Phone turn={turn} />
+          <Phone step={step} />
         </div>
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 motion-reduce:relative motion-reduce:order-1 motion-reduce:h-[70vh] motion-reduce:w-full motion-reduce:overflow-hidden">
           {SLIPS.map((_, i) => (

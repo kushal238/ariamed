@@ -72,6 +72,18 @@ function useDemoStep() {
   return { step, reduced };
 }
 
+export const Heartbeat = () => (
+  <svg aria-hidden="true" width="230" height="22" viewBox="0 0 230 22" preserveAspectRatio="xMinYMid slice" className="block min-w-0 shrink">
+    <path
+      d="M0 11 H20 L24 11 L27 4 L31 18 L35 7 L39 14 L42 11 H80 L84 11 L87 6 L91 17 L95 9 L98 11 H140 L144 11 L148 2 L152 20 L156 6 L160 16 L164 10 L167 11 H200 L204 11 L207 7 L211 16 L215 11 H230"
+      fill="none"
+      stroke="#E11D48"
+      strokeWidth="1.5"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
 const Cursor = () => (
   <span aria-hidden="true" className="ml-0.5 inline-block h-[1em] w-0.5 translate-y-[0.15em] bg-primary" />
 );
@@ -97,15 +109,7 @@ export function HeroDemo() {
         <div className="mb-3 flex items-center gap-2.5">
           <span className={cn("h-[9px] w-[9px] rounded-full bg-destructive", transcribing && "animate-pulse")} />
           <span className="font-mono text-[13px] font-medium text-[#4A463F]">{timer}</span>
-          <svg aria-hidden="true" width="230" height="22" viewBox="0 0 230 22" preserveAspectRatio="xMinYMid slice" className="block min-w-0 shrink">
-            <path
-              d="M0 11 H20 L24 11 L27 4 L31 18 L35 7 L39 14 L42 11 H80 L84 11 L87 6 L91 17 L95 9 L98 11 H140 L144 11 L148 2 L152 20 L156 6 L160 16 L164 10 L167 11 H200 L204 11 L207 7 L211 16 L215 11 H230"
-              fill="none"
-              stroke="#E11D48"
-              strokeWidth="1.5"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <Heartbeat />
         </div>
         {TRANSCRIPT.map((line, i) => (
           <p
