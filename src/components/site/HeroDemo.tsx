@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
-import { SheetHead } from "./Sheet";
 
 /**
  * The hero object: a consultation becoming a prescription. Transcript lines
@@ -124,14 +123,21 @@ export function HeroDemo() {
         className="relative z-10 -mt-10 w-[calc(100%-24px)] self-end rounded-md border border-border bg-card px-7 py-[26px] shadow-soft sm:w-[calc(100%-40px)] lg:w-[400px]"
         aria-label="Prescription drafted by Aria"
       >
-        <SheetHead
-          date="12 November 2026"
-          diagnosis={
-            <span className={cn("transition-opacity duration-300", fieldsShown >= 2 || reduced ? "opacity-100" : "opacity-0")}>
-              <span className="text-muted-foreground">Diagnosis</span> Viral fever
-            </span>
-          }
-        />
+        <div className="flex items-start justify-between border-b border-foreground pb-3">
+          <div>
+            <div className="font-serif text-lg">Dr Priya Sharma</div>
+            <div className="text-[11px] text-muted-foreground">MBBS, General medicine</div>
+          </div>
+          <div className="text-right text-[11px] text-muted-foreground">12 November 2026</div>
+        </div>
+        <div className="flex justify-between border-b border-border py-2.5 text-xs">
+          <span>
+            <span className="text-muted-foreground">Patient</span> Asha Rao, 34 F
+          </span>
+          <span className={cn("transition-opacity duration-300", fieldsShown >= 2 || reduced ? "opacity-100" : "opacity-0")}>
+            <span className="text-muted-foreground">Diagnosis</span> Viral fever
+          </span>
+        </div>
         <dl className="grid grid-cols-[92px_1fr] gap-x-3.5 gap-y-2.5 pt-3 text-[12.5px]">
           {FIELDS.map((f, j) => {
             const shown = j < fieldsShown;

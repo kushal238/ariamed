@@ -1,14 +1,12 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("front page", () => {
-  test("leads with the claim, then one visit, then access", async ({ page }) => {
+  test("leads with the claim, then the pile, then access", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("The prescription, finally kept.");
-    for (const id of ["visit", "access"]) {
-      await expect(page.locator(`#${id}`)).toHaveCount(1);
-    }
+    await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Sixty patients today.", "Put the pen down."]);
     await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", /platform\.ariamed\.ai/);
-    for (const id of ["doctors", "patients"]) await expect(page.locator(`#${id}`)).toHaveCount(0);
+    for (const id of ["visit", "doctors", "patients"]) await expect(page.locator(`#${id}`)).toHaveCount(0);
     // Every same-page link has somewhere to land.
     const hashes = await page.locator('a[href^="/#"]').evaluateAll((links) => links.map((a) => a.getAttribute("href")!.slice(2)));
     expect(hashes.length).toBeGreaterThan(0);
@@ -53,6 +51,38 @@ test.describe("front page", () => {
     await expect(demo).toHaveAttribute("data-demo-complete", "true");
     await page.waitForTimeout(1500);
     await expect(demo).toHaveAttribute("data-demo-complete", "true");
+    await context.close();
+  });
+
+  test("scrolling buries the line in sixty slips, then clears them", async ({ page }) => {
+    await page.goto("/");
+    const pile = page.locator("[data-pile]");
+    await expect(pile).toHaveAttribute("data-pile", "0");
+    const scrollTo = (progress: number) =>
+      pile.evaluate((el, p) => {
+        const top = el.getBoundingClientRect().top + window.scrollY;
+        window.scrollTo({ top: top + p * (el.clientHeight - window.innerHeight), behavior: "instant" });
+      }, progress);
+    await scrollTo(0.72);
+    await expect(pile.locator('[data-slip="down"]')).toHaveCount(60);
+    await scrollTo(0.95);
+    await expect(pile.locator('[data-slip="swept"]')).toHaveCount(60);
+    // Nothing is left on screen, on a phone either.
+    const leftovers = () => pile.locator("[data-slip]").evaluateAll((slips) => slips.filter((s) => s.getBoundingClientRect().right > 0).length);
+    await expect.poll(leftovers).toBe(0);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await scrollTo(0.95);
+    await expect.poll(leftovers).toBe(0);
+    await scrollTo(0);
+    await expect(pile.locator('[data-slip="waiting"]')).toHaveCount(60);
+  });
+
+  test("with reduced motion the pile is still and takes no extra scrolling", async ({ browser }) => {
+    const context = await browser.newContext({ reducedMotion: "reduce" });
+    const page = await context.newPage();
+    await page.goto("/");
+    await expect(page.locator('[data-slip="down"]')).toHaveCount(60);
+    expect((await page.locator("[data-pile]").boundingBox())!.height).toBeLessThan(1200);
     await context.close();
   });
 
@@ -181,8 +211,7 @@ test("no page makes claims the platform doesn't support", async ({ page }) => {
     for (const claim of claims) expect(`${description} ${text}`, path).not.toMatch(claim);
   }
   // What the page has to own up to.
-  await expect(page.getByText("Aria doesn't message her")).toBeVisible();
-  await expect(page.getByText("only tested the recording on computer-generated voices")).toBeVisible();
+  await expect(page.getByText("only tested it on computer-generated voices")).toBeVisible();
   await expect(page.getByText("Hindi, Telugu, Tamil and Kannada", { exact: false })).toBeVisible();
   const keywords = await page.locator('meta[name="keywords"]').getAttribute("content");
   expect(keywords ?? "").not.toMatch(/ABHA|diagnosis|telehealth/i);

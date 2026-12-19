@@ -1,35 +1,15 @@
 import { Section } from "./Section";
 import { AccessForm } from "./AccessForm";
 
-/** What isn't done yet, and right beside it the way to ask for access. */
 export function AccessCard() {
   return (
-    <Section id="access" className="scroll-mt-[72px]">
-      <div className="grid items-start gap-10 border-t border-foreground py-16 lg:grid-cols-[1fr_560px] lg:gap-16 lg:py-24">
-        <div className="max-w-[460px]">
-          <h2 className="font-serif text-[30px] leading-[1.12] tracking-[-0.01em] lg:text-[36px]">
-            It&apos;s still early.
-          </h2>
-          <div className="mt-4 flex flex-col gap-3 text-[17px] leading-relaxed text-[#4A463F]">
-            <p>
-              So far we&apos;ve only tested the recording on computer-generated voices. A real OPD is louder than that,
-              and we don&apos;t know yet how well it&apos;ll do in yours.
-            </p>
-            <p>
-              It won&apos;t check for drug interactions either, so that&apos;s still on you. And there&apos;s no app for
-              patients.
-            </p>
-          </div>
-        </div>
-        <div className="rounded-md border border-border bg-card p-6 sm:p-10">
-          <h3 className="text-balance font-serif text-[26px] leading-tight tracking-[-0.01em]">If you still want to try it, leave your email.</h3>
-          <p className="mb-6 mt-3 text-[#4A463F]">
-            We&apos;ll write back and set your clinic up with you. Do a practice run with a colleague before you use it
-            with a patient.
-          </p>
-          <AccessForm />
-        </div>
-      </div>
+    <Section id="access" className="flex min-h-[calc(100vh-72px)] scroll-mt-[72px] flex-col items-center justify-center py-20 text-center">
+      <h2 className="font-serif text-[60px] leading-none tracking-[-0.02em] sm:text-[96px] lg:text-[136px]">Put the pen down.</h2>
+      <p className="mb-8 mt-8 text-balance text-lg text-[#4A463F] lg:text-[19px]">Leave your email and we&apos;ll set Aria up with you.</p>
+      <AccessForm className="w-full max-w-[460px]" />
+      <p className="mt-6 max-w-[460px] text-balance text-sm text-muted-foreground">
+        It&apos;s early. We&apos;ve only tested it on computer-generated voices so far, so try it with a colleague before a patient.
+      </p>
     </Section>
   );
 }

@@ -2,8 +2,6 @@ import Link from "next/link";
 
 export const PLATFORM_SIGN_IN = "https://platform.ariamed.ai/login";
 
-const links = [{ href: "/#visit", label: "How it works" }];
-
 export function SiteNav() {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-sm">
@@ -12,11 +10,6 @@ export function SiteNav() {
           Aria
         </Link>
         <nav aria-label="Site" className="flex items-center gap-4 text-[15px] sm:gap-7">
-          {links.map((l) => (
-            <Link key={l.href} href={l.href} className="hidden text-foreground hover:text-primary md:inline">
-              {l.label}
-            </Link>
-          ))}
           <a href={PLATFORM_SIGN_IN} className="text-primary hover:text-[#0B544E]">
             Sign in
           </a>

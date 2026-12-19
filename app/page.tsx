@@ -1,6 +1,6 @@
 import { SiteNav } from "@/components/site/SiteNav";
 import { Hero } from "@/components/site/Hero";
-import { Visit } from "@/components/site/Visit";
+import { Pile } from "@/components/site/Pile";
 import { AccessCard } from "@/components/site/AccessCard";
 import { SiteFooter } from "@/components/site/SiteFooter";
 
@@ -10,7 +10,7 @@ export default function Home() {
       <SiteNav />
       <main className="flex-1">
         <Hero />
-        <Visit />
+        <Pile />
         <AccessCard />
       </main>
       <SiteFooter />
