@@ -63,7 +63,7 @@ test.describe("front page", () => {
         const top = el.getBoundingClientRect().top + window.scrollY;
         window.scrollTo({ top: top + p * (el.clientHeight - window.innerHeight), behavior: "instant" });
       }, progress);
-    await scrollTo(0.43);
+    await scrollTo(0.5);
     await expect(pile.locator('[data-slip="down"]')).toHaveCount(60);
     await scrollTo(0.95);
     await expect(pile.locator('[data-slip="kept"]')).toHaveCount(60);
@@ -75,15 +75,40 @@ test.describe("front page", () => {
     await scrollTo(0.95);
     await expect.poll(leftovers).toBe(0);
     await expect(pile.locator("[data-phone]")).toBeInViewport({ ratio: 1 });
-    // The phone holds still while all four languages go by.
-    const top = (await pile.locator("[data-phone]").boundingBox())!.y;
-    for (const [progress, words] of [[0.5, "खाने के बाद"], [0.6, "భోజనం తర్వాత"], [0.75, "சாப்பிட்ட பிறகு"], [0.9, "ಊಟದ ನಂತರ"]] as const) {
-      await scrollTo(progress);
-      await expect(pile.getByText(words)).toHaveCSS("opacity", "1");
-      expect((await pile.locator("[data-phone]").boundingBox())!.y).toBeCloseTo(top, 0);
+    // Without any more scrolling, each patient comes up in their own language.
+    for (const [said, written] of [["రాత్రి ఒకటి", "One at night"], ["சாப்பாட்டுக்கு முன்", "Before food"], ["ನೋವಿದ್ದರೆ ಮಾತ್ರ", "Only if it hurts"], ["खाने के बाद", "After food"]]) {
+      await expect(pile.getByText(said)).toHaveCSS("opacity", "1");
+      await expect(pile.locator('[data-behind="0"]')).toContainText(written);
     }
     await scrollTo(0);
     await expect(pile.locator('[data-slip="waiting"]')).toHaveCount(60);
+  });
+
+  test("scrolling stops for two seconds once the slips are in the phone, once", async ({ page }) => {
+    await page.goto("/");
+    const pile = page.locator("[data-pile]");
+    const y = () => page.evaluate(() => window.scrollY);
+    await page.mouse.move(600, 400);
+    while ((await pile.getAttribute("data-pile")) !== "kept") await page.mouse.wheel(0, 300);
+    await expect(page.locator("html")).toHaveCSS("overflow-y", "hidden");
+    const start = Date.now();
+    const stopped = await y();
+    while (Date.now() - start < 3000) await page.mouse.wheel(0, 600);
+    expect(Math.abs((await y()) - stopped)).toBeLessThan(5);
+    await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden");
+    await page.mouse.wheel(0, 600);
+    await expect.poll(y).toBeGreaterThan(stopped + 300);
+    // Back up and down again: no second stop.
+    while ((await pile.getAttribute("data-pile")) === "kept") await page.mouse.wheel(0, -300);
+    while ((await pile.getAttribute("data-pile")) !== "kept") await page.mouse.wheel(0, 300);
+    await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden");
+  });
+
+  test("Request access goes to the form without stopping on the way", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("banner").getByRole("link", { name: "Request access" }).click();
+    await expect(page.locator("#access input[type=email]")).toBeInViewport({ timeout: 4000 });
+    await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden");
   });
 
   test("with reduced motion the pile is still and takes no extra scrolling", async ({ browser }) => {
