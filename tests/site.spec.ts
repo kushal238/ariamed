@@ -4,7 +4,7 @@ test.describe("front page", () => {
   test("leads with the claim, then the pile, then access", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("The prescription, finally kept.");
-    await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Sixty patients today.", "Put the pen down."]);
+    await expect(page.getByRole("heading", { level: 2 })).toHaveText(["You've been writing all day.", "Put the pen down."]);
     await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", /platform\.ariamed\.ai/);
     for (const id of ["visit", "doctors", "patients"]) await expect(page.locator(`#${id}`)).toHaveCount(0);
     // Every same-page link has somewhere to land.
@@ -54,7 +54,7 @@ test.describe("front page", () => {
     await context.close();
   });
 
-  test("scrolling buries the line in sixty slips, then clears them", async ({ page }) => {
+  test("scrolling buries the line in sixty slips, then puts them on the phone", async ({ page }) => {
     await page.goto("/");
     const pile = page.locator("[data-pile]");
     await expect(pile).toHaveAttribute("data-pile", "0");
@@ -66,13 +66,15 @@ test.describe("front page", () => {
     await scrollTo(0.72);
     await expect(pile.locator('[data-slip="down"]')).toHaveCount(60);
     await scrollTo(0.95);
-    await expect(pile.locator('[data-slip="swept"]')).toHaveCount(60);
-    // Nothing is left on screen, on a phone either.
-    const leftovers = () => pile.locator("[data-slip]").evaluateAll((slips) => slips.filter((s) => s.getBoundingClientRect().right > 0).length);
+    await expect(pile.locator('[data-slip="kept"]')).toHaveCount(60);
+    // No paper is left on screen and the phone is, at phone size too.
+    const leftovers = () => pile.locator("[data-slip]").evaluateAll((slips) => slips.filter((s) => getComputedStyle(s).opacity !== "0").length);
+    await expect(pile.locator("[data-phone]").first()).toBeInViewport({ ratio: 1 });
     await expect.poll(leftovers).toBe(0);
     await page.setViewportSize({ width: 390, height: 844 });
     await scrollTo(0.95);
     await expect.poll(leftovers).toBe(0);
+    await expect(pile.locator("[data-phone]").first()).toBeInViewport({ ratio: 1 });
     await scrollTo(0);
     await expect(pile.locator('[data-slip="waiting"]')).toHaveCount(60);
   });
@@ -82,7 +84,7 @@ test.describe("front page", () => {
     const page = await context.newPage();
     await page.goto("/");
     await expect(page.locator('[data-slip="down"]')).toHaveCount(60);
-    expect((await page.locator("[data-pile]").boundingBox())!.height).toBeLessThan(1200);
+    expect((await page.locator("[data-pile]").boundingBox())!.height).toBeLessThan(1800);
     await context.close();
   });
 

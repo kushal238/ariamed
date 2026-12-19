@@ -5,12 +5,12 @@ import { cn } from "@/lib/utils";
 
 /**
  * A day of handwritten prescriptions. Scrolling drops sixty slips over the
- * line until the screen is all paper, then they're swept away and it's empty.
- * Under reduced motion it's a still pile with the line above it.
+ * line until the screen is all paper, then they're pulled into the doctor's
+ * phone. Under reduced motion it's the line, a still pile and the phone.
  */
 const COUNT = 60;
 const FULL_AT = 0.68; // scroll progress at which the last slip lands
-const SWEEP_AT = 0.8;
+const KEEP_AT = 0.76;
 
 // Seeded, so the server and the browser draw the same pile.
 function random(seed: number) {
@@ -61,47 +61,86 @@ const SLIPS = (() => {
     .map((c) => ({ ...c, order: fromCentre(c) + rand() * 0.35 }))
     .sort((a, b) => a.order - b.order)
     .map((c, i) => ({
-      left: `${(c.x * 100 + (rand() - 0.5) * 8).toFixed(1)}%`,
-      top: `${(c.y * 100 + (rand() - 0.5) * 12).toFixed(1)}%`,
+      left: Math.round(c.x * 100 + (rand() - 0.5) * 8),
+      top: Math.round(c.y * 100 + (rand() - 0.5) * 12),
       turn: Math.round((rand() - 0.5) * 44),
       hand: i % HANDS.length,
     }));
 })();
 
-const Slip = memo(function Slip({ index, state }: { index: number; state: "waiting" | "down" | "swept" }) {
+const Slip = memo(function Slip({ index, state }: { index: number; state: "waiting" | "down" | "kept" }) {
   const { left, top, turn, hand } = SLIPS[index];
   const transform = {
     waiting: `translate(-50%, -78%) rotate(${turn + 10}deg) scale(1.25)`,
     down: `translate(-50%, -50%) rotate(${turn}deg)`,
-    swept: `translate(calc(-50% - 130vw - 300px), -70%) rotate(${turn - 50}deg)`,
+    kept: `translate(calc(-50% + ${50 - left}vw), calc(-50% + ${50 - top}vh)) rotate(0deg) scale(0.12)`,
   }[state];
   return (
-    <svg
+    <div
       data-slip={state}
-      viewBox="0 0 270 380"
       className="absolute w-[210px] border border-border bg-card shadow-soft sm:w-[290px]"
       style={{
-        left,
-        top,
+        left: `${left}%`,
+        top: `${top}%`,
         transform,
-        opacity: state === "waiting" ? 0 : 1,
-        transition: state === "swept" ? "transform 700ms cubic-bezier(.5,0,.8,.4)" : "transform 260ms ease-out, opacity 120ms",
-        transitionDelay: state === "swept" ? `${(COUNT - index) * 6}ms` : "0ms",
+        opacity: state === "down" ? 1 : 0,
+        // Each landed slip gets its own layer and the rest aren't painted at all;
+        // sharing one left pieces of hidden slips on screen.
+        visibility: state === "waiting" ? "hidden" : "visible",
+        willChange: state === "waiting" ? undefined : "transform, opacity",
+        // The top of the pile goes first; each slip fades only as it reaches the phone.
+        transition:
+          state === "kept"
+            ? `transform 600ms cubic-bezier(.6,0,.8,.5) ${(COUNT - index) * 14}ms, opacity 120ms ${(COUNT - index) * 14 + 480}ms`
+            : `transform 260ms ease-out, opacity 120ms, visibility 0s ${state === "waiting" ? 120 : 0}ms`,
       }}
     >
-      <path d="M22 28h92M22 37h58M22 84h226" className="stroke-foreground/25" strokeWidth="2.5" />
-      <text x="20" y="114" className="fill-foreground/60 font-serif text-[24px] italic">
-        Rx
-      </text>
-      <path d={HANDS[hand]} fill="none" stroke="#2A3B6E" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+      <svg viewBox="0 0 270 380" className="block w-full">
+        <path d="M22 28h92M22 37h58M22 84h226" className="stroke-foreground/25" strokeWidth="2.5" />
+        <text x="20" y="114" className="fill-foreground/60 font-serif text-[24px] italic">
+          Rx
+        </text>
+        <path d={HANDS[hand]} fill="none" stroke="#2A3B6E" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </div>
   );
 });
+
+const VISITS = [
+  ["12 Nov 2026", "Viral fever", "Paracetamol 650 mg, 1-0-1, 5 days"],
+  ["3 Sep 2026", "Acute gastritis", "Pantoprazole 40 mg, 1-0-0, 5 days"],
+  ["21 Jul 2026", "Allergic rhinitis", "Cetirizine 10 mg, 0-0-1, 5 days"],
+  ["10 Jun 2026", "Tension headache", "Paracetamol 500 mg, as needed, 3 days"],
+];
+
+function Phone({ shown, className }: { shown: boolean; className?: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      data-phone={shown}
+      className={cn(
+        "h-[min(580px,calc(100vh-130px))] w-[284px] overflow-hidden rounded-[44px] border-[9px] border-foreground bg-card px-5 pt-9 shadow-soft",
+        !shown && "opacity-0",
+        className,
+      )}
+    >
+      <div className="font-serif text-[30px] leading-none">Asha Rao</div>
+      <div className="mb-5 mt-2 text-xs text-muted-foreground">34 years, female</div>
+      {VISITS.map(([date, diagnosis, medicine], i) => (
+        <div key={date} className={cn("border-t py-3.5", i === 0 ? "border-foreground" : "border-border")}>
+          <div className="text-[11px] text-muted-foreground">{date}</div>
+          <div className="mt-0.5 text-[15px] font-medium">{diagnosis}</div>
+          <div className="mt-0.5 text-xs text-[#4A463F]">{medicine}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export function Pile() {
   const section = useRef<HTMLElement>(null);
   const [down, setDown] = useState(0);
-  const [swept, setSwept] = useState(false);
+  const [kept, setKept] = useState(false);
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -115,7 +154,7 @@ export function Pile() {
       const progress = Math.min(1, Math.max(0, -top / (height - window.innerHeight)));
       // Starts slowly, one slip at a time, then gets away from you.
       setDown(Math.round(COUNT * Math.min(1, progress / FULL_AT) ** 1.7));
-      setSwept(progress >= SWEEP_AT);
+      setKept(progress >= KEEP_AT);
     };
     const onScroll = () => {
       frame ||= requestAnimationFrame(update);
@@ -131,21 +170,24 @@ export function Pile() {
   }, []);
 
   return (
-    <section ref={section} data-pile={swept ? "swept" : down} className="h-[420vh] motion-reduce:h-auto">
+    <section ref={section} data-pile={kept ? "kept" : down} className="h-[420vh] motion-reduce:h-auto">
       <div className="sticky top-0 flex h-screen items-center justify-center overflow-hidden motion-reduce:static motion-reduce:h-auto motion-reduce:flex-col">
         <h2
           className={cn(
-            "px-5 text-center font-serif text-[52px] leading-none tracking-[-0.02em] motion-reduce:py-20 sm:text-[84px] lg:text-[112px]",
-            swept && "opacity-0 motion-reduce:opacity-100",
+            "text-balance px-5 text-center font-serif text-[52px] leading-none tracking-[-0.02em] motion-reduce:py-20 sm:text-[84px] lg:text-[112px]",
+            down === COUNT && "opacity-0 motion-reduce:opacity-100",
           )}
         >
-          Sixty patients today.
+          You&apos;ve been writing all day.
         </h2>
+        {/* Waits under the full pile, so it's only seen once the slips go in. */}
+        <Phone shown={down === COUNT} className="absolute top-[calc(50%+36px)] -translate-y-1/2 motion-reduce:hidden" />
         <div aria-hidden="true" className="absolute inset-0 motion-reduce:relative motion-reduce:h-[70vh] motion-reduce:w-full motion-reduce:overflow-hidden">
           {SLIPS.map((_, i) => (
-            <Slip key={i} index={i} state={swept ? "swept" : i < down ? "down" : "waiting"} />
+            <Slip key={i} index={i} state={kept ? "kept" : i < down ? "down" : "waiting"} />
           ))}
         </div>
+        <Phone shown className="mt-16 hidden motion-reduce:block" />
       </div>
     </section>
   );
