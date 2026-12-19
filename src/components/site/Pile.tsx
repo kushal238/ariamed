@@ -6,11 +6,13 @@ import { cn } from "@/lib/utils";
 /**
  * A day of handwritten prescriptions. Scrolling drops sixty slips over the
  * line until the screen is all paper, then they're pulled into the doctor's
- * phone. Under reduced motion it's the line, a still pile and the phone.
+ * phone. The phone stays put while the same instruction is said in four
+ * languages. Under reduced motion all of it is laid out still, top to bottom.
  */
 const COUNT = 60;
-const FULL_AT = 0.68; // scroll progress at which the last slip lands
-const KEEP_AT = 0.76;
+const FULL_AT = 0.4; // scroll progress at which the last slip lands
+const KEEP_AT = 0.45;
+const TALK_AT = 0.54; // the first language holds until here, then the rest share what's left
 
 // Seeded, so the server and the browser draw the same pile.
 function random(seed: number) {
@@ -73,7 +75,7 @@ const Slip = memo(function Slip({ index, state }: { index: number; state: "waiti
   const transform = {
     waiting: `translate(-50%, -78%) rotate(${turn + 10}deg) scale(1.25)`,
     down: `translate(-50%, -50%) rotate(${turn}deg)`,
-    kept: `translate(calc(-50% + ${50 - left}vw), calc(-50% + ${50 - top}vh)) rotate(0deg) scale(0.12)`,
+    kept: `translate(calc(-50% + var(--phone-x) - ${left}vw), calc(-50% + var(--phone-y) - ${top}vh)) rotate(0deg) scale(0.12)`,
   }[state];
   return (
     <div
@@ -106,33 +108,53 @@ const Slip = memo(function Slip({ index, state }: { index: number; state: "waiti
   );
 });
 
-const VISITS = [
-  ["12 Nov 2026", "Viral fever", "Paracetamol 650 mg, 1-0-1, 5 days"],
-  ["3 Sep 2026", "Acute gastritis", "Pantoprazole 40 mg, 1-0-0, 5 days"],
-  ["21 Jul 2026", "Allergic rhinitis", "Cetirizine 10 mg, 0-0-1, 5 days"],
-  ["10 Jun 2026", "Tension headache", "Paracetamol 500 mg, as needed, 3 days"],
+// "After food", said four ways.
+const SAID = [
+  ["hi", "खाने के बाद"],
+  ["te", "భోజనం తర్వాత"],
+  ["ta", "சாப்பிட்ட பிறகு"],
+  ["kn", "ಊಟದ ನಂತರ"],
 ];
 
-function Phone({ shown, className }: { shown: boolean; className?: string }) {
+const EARLIER = [
+  ["3 Sep 2026", "Acute gastritis"],
+  ["21 Jul 2026", "Allergic rhinitis"],
+  ["10 Jun 2026", "Tension headache"],
+];
+
+function Voice() {
   return (
-    <div
-      aria-hidden="true"
-      data-phone={shown}
-      className={cn(
-        "h-[min(580px,calc(100vh-130px))] w-[284px] overflow-hidden rounded-[44px] border-[9px] border-foreground bg-card px-5 pt-9 shadow-soft",
-        !shown && "opacity-0",
-        className,
-      )}
-    >
-      <div className="font-serif text-[30px] leading-none">Asha Rao</div>
-      <div className="mb-5 mt-2 text-xs text-muted-foreground">34 years, female</div>
-      {VISITS.map(([date, diagnosis, medicine], i) => (
-        <div key={date} className={cn("border-t py-3.5", i === 0 ? "border-foreground" : "border-border")}>
-          <div className="text-[11px] text-muted-foreground">{date}</div>
-          <div className="mt-0.5 text-[15px] font-medium">{diagnosis}</div>
-          <div className="mt-0.5 text-xs text-[#4A463F]">{medicine}</div>
-        </div>
+    <div aria-hidden="true" className="flex h-10 items-center gap-[5px]">
+      {[10, 22, 34, 18, 40, 26, 14, 30, 38, 20, 12, 28, 36, 16, 24, 10].map((height, i) => (
+        <span
+          key={i}
+          className="w-[3px] animate-voice rounded-full bg-destructive motion-reduce:animate-none"
+          style={{ height, animationDelay: `${-i * 170}ms` }}
+        />
       ))}
+    </div>
+  );
+}
+
+function Phone() {
+  return (
+    <div className="h-[min(560px,calc(100vh-340px))] w-[272px] overflow-hidden rounded-[44px] border-[9px] border-foreground bg-card px-5 pt-8 shadow-soft motion-reduce:h-[560px] lg:h-[min(600px,calc(100vh-130px))] lg:w-[300px]">
+      <div className="text-[11px] text-muted-foreground">12 Nov 2026</div>
+      <div className="mt-1 font-serif text-[30px] leading-none">Asha Rao</div>
+      <div className="mt-2 text-xs text-muted-foreground">Viral fever</div>
+      <div className="mt-4 border-t border-foreground pt-4">
+        <div className="text-[15px] font-medium">Paracetamol 650 mg</div>
+        <div className="mt-0.5 text-[13px] text-[#4A463F]">1-0-1, 5 days</div>
+        <div className="mt-2 font-serif text-[34px] leading-none text-primary">After food</div>
+      </div>
+      <div className="mt-6">
+        {EARLIER.map(([date, diagnosis]) => (
+          <div key={date} className="flex justify-between border-t border-border py-3 text-xs">
+            <span className="text-muted-foreground">{date}</span>
+            <span>{diagnosis}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -141,6 +163,7 @@ export function Pile() {
   const section = useRef<HTMLElement>(null);
   const [down, setDown] = useState(0);
   const [kept, setKept] = useState(false);
+  const [language, setLanguage] = useState(0);
 
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -155,6 +178,8 @@ export function Pile() {
       // Starts slowly, one slip at a time, then gets away from you.
       setDown(Math.round(COUNT * Math.min(1, progress / FULL_AT) ** 1.7));
       setKept(progress >= KEEP_AT);
+      const share = (1 - TALK_AT) / (SAID.length - 1);
+      setLanguage(Math.max(0, Math.min(SAID.length - 1, Math.floor((progress - TALK_AT) / share) + 1)));
     };
     const onScroll = () => {
       frame ||= requestAnimationFrame(update);
@@ -169,25 +194,62 @@ export function Pile() {
     };
   }, []);
 
+  // Both wait under the full pile, so they're only seen once the slips go in.
+  const revealed = down === COUNT ? "opacity-100" : "opacity-0";
+
   return (
-    <section ref={section} data-pile={kept ? "kept" : down} className="h-[420vh] motion-reduce:h-auto">
-      <div className="sticky top-0 flex h-screen items-center justify-center overflow-hidden motion-reduce:static motion-reduce:h-auto motion-reduce:flex-col">
+    <section
+      ref={section}
+      data-pile={kept ? "kept" : down}
+      className="h-[650vh] [--phone-x:50vw] [--phone-y:calc(100vh-24px-min(280px,50vh-170px))] motion-reduce:h-auto lg:[--phone-x:calc(50vw+290px)] lg:[--phone-y:calc(50vh+36px)]"
+    >
+      <div className="sticky top-0 flex h-screen items-center justify-center overflow-hidden motion-reduce:static motion-reduce:h-auto motion-reduce:flex-col motion-reduce:gap-16 motion-reduce:pb-20">
         <h2
           className={cn(
-            "text-balance px-5 text-center font-serif text-[52px] leading-none tracking-[-0.02em] motion-reduce:py-20 sm:text-[84px] lg:text-[112px]",
+            "text-balance px-5 text-center font-serif text-[52px] leading-none tracking-[-0.02em] motion-reduce:pt-20 sm:text-[84px] lg:text-[112px]",
             down === COUNT && "opacity-0 motion-reduce:opacity-100",
           )}
         >
           You&apos;ve been writing all day.
         </h2>
-        {/* Waits under the full pile, so it's only seen once the slips go in. */}
-        <Phone shown={down === COUNT} className="absolute top-[calc(50%+36px)] -translate-y-1/2 motion-reduce:hidden" />
-        <div aria-hidden="true" className="absolute inset-0 motion-reduce:relative motion-reduce:h-[70vh] motion-reduce:w-full motion-reduce:overflow-hidden">
+        <div
+          data-talk={language}
+          className={cn(
+            "absolute inset-x-5 top-[96px] flex flex-col items-center text-center motion-reduce:static motion-reduce:order-2 lg:inset-x-auto lg:left-[calc(50vw-544px)] lg:top-[calc(50%+36px)] lg:-translate-y-1/2 lg:items-start lg:text-left lg:motion-reduce:translate-y-0 lg:motion-reduce:items-center",
+            revealed,
+          )}
+        >
+          <h2 className="font-serif text-[60px] leading-none tracking-[-0.02em] lg:text-[128px]">Just talk.</h2>
+          <div className="mt-3 lg:mt-10">
+            <Voice />
+          </div>
+          <div className="mt-2 grid text-[30px] leading-[1.5] lg:mt-5 lg:text-[48px]">
+            {SAID.map(([lang, words], i) => (
+              <p
+                key={lang}
+                lang={lang}
+                className={cn(
+                  "col-start-1 row-start-1 transition-opacity duration-300 motion-reduce:row-auto motion-reduce:opacity-100",
+                  i === language ? "opacity-100" : "opacity-0",
+                )}
+              >
+                {words}
+              </p>
+            ))}
+          </div>
+        </div>
+        <div
+          data-phone
+          aria-hidden="true"
+          className={cn("absolute left-[--phone-x] top-[--phone-y] -translate-x-1/2 -translate-y-1/2 motion-reduce:static motion-reduce:order-3 motion-reduce:translate-x-0 motion-reduce:translate-y-0", revealed)}
+        >
+          <Phone />
+        </div>
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 motion-reduce:relative motion-reduce:order-1 motion-reduce:h-[70vh] motion-reduce:w-full motion-reduce:overflow-hidden">
           {SLIPS.map((_, i) => (
             <Slip key={i} index={i} state={kept ? "kept" : i < down ? "down" : "waiting"} />
           ))}
         </div>
-        <Phone shown className="mt-16 hidden motion-reduce:block" />
       </div>
     </section>
   );

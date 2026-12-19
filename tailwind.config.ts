@@ -83,6 +83,10 @@ export default {
         sm: "calc(var(--radius) - 4px)",
       },
       keyframes: {
+        voice: {
+          "0%, 100%": { transform: "scaleY(0.3)" },
+          "50%": { transform: "scaleY(1)" },
+        },
         "accordion-down": {
           from: {
             height: "0",
@@ -101,6 +105,7 @@ export default {
         },
       },
       animation: {
+        voice: "voice 1.1s ease-in-out infinite",
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
       },

@@ -4,7 +4,7 @@ test.describe("front page", () => {
   test("leads with the claim, then the pile, then access", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("The prescription, finally kept.");
-    await expect(page.getByRole("heading", { level: 2 })).toHaveText(["You've been writing all day.", "Put the pen down."]);
+    await expect(page.getByRole("heading", { level: 2 })).toHaveText(["You've been writing all day.", "Just talk.", "Put the pen down."]);
     await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", /platform\.ariamed\.ai/);
     for (const id of ["visit", "doctors", "patients"]) await expect(page.locator(`#${id}`)).toHaveCount(0);
     // Every same-page link has somewhere to land.
@@ -63,18 +63,25 @@ test.describe("front page", () => {
         const top = el.getBoundingClientRect().top + window.scrollY;
         window.scrollTo({ top: top + p * (el.clientHeight - window.innerHeight), behavior: "instant" });
       }, progress);
-    await scrollTo(0.72);
+    await scrollTo(0.43);
     await expect(pile.locator('[data-slip="down"]')).toHaveCount(60);
     await scrollTo(0.95);
     await expect(pile.locator('[data-slip="kept"]')).toHaveCount(60);
     // No paper is left on screen and the phone is, at phone size too.
     const leftovers = () => pile.locator("[data-slip]").evaluateAll((slips) => slips.filter((s) => getComputedStyle(s).opacity !== "0").length);
-    await expect(pile.locator("[data-phone]").first()).toBeInViewport({ ratio: 1 });
+    await expect(pile.locator("[data-phone]")).toBeInViewport({ ratio: 1 });
     await expect.poll(leftovers).toBe(0);
     await page.setViewportSize({ width: 390, height: 844 });
     await scrollTo(0.95);
     await expect.poll(leftovers).toBe(0);
-    await expect(pile.locator("[data-phone]").first()).toBeInViewport({ ratio: 1 });
+    await expect(pile.locator("[data-phone]")).toBeInViewport({ ratio: 1 });
+    // The phone holds still while all four languages go by.
+    const top = (await pile.locator("[data-phone]").boundingBox())!.y;
+    for (const [progress, words] of [[0.5, "खाने के बाद"], [0.6, "భోజనం తర్వాత"], [0.75, "சாப்பிட்ட பிறகு"], [0.9, "ಊಟದ ನಂತರ"]] as const) {
+      await scrollTo(progress);
+      await expect(pile.getByText(words)).toHaveCSS("opacity", "1");
+      expect((await pile.locator("[data-phone]").boundingBox())!.y).toBeCloseTo(top, 0);
+    }
     await scrollTo(0);
     await expect(pile.locator('[data-slip="waiting"]')).toHaveCount(60);
   });
@@ -84,7 +91,7 @@ test.describe("front page", () => {
     const page = await context.newPage();
     await page.goto("/");
     await expect(page.locator('[data-slip="down"]')).toHaveCount(60);
-    expect((await page.locator("[data-pile]").boundingBox())!.height).toBeLessThan(1800);
+    expect((await page.locator("[data-pile]").boundingBox())!.height).toBeLessThan(2400);
     await context.close();
   });
 
