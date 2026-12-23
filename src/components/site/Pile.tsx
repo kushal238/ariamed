@@ -11,8 +11,10 @@ import { cn } from "@/lib/utils";
  * Under reduced motion it's all laid out still.
  */
 const COUNT = 60;
-const FULL_AT = 0.4; // scroll progress at which the last slip lands
-const KEEP_AT = 0.45;
+// Scroll progress through the section, which is 300vh tall: two screens of scrolling.
+const FULL_AT = 0.64; // the last slip lands
+const KEEP_AT = 0.68; // they go into the phone
+const STOP_AT = 0.74; // where scrolling stops on the phone; past KEEP_AT for any toolbar height
 const HOLD_MS = 4500; // scrolling stops until the prescription is written, and a beat more
 const INPUTS = ["wheel", "touchstart", "pointerdown", "keydown"];
 
@@ -256,6 +258,7 @@ function Phone({ drafted, seconds }: { drafted: boolean; seconds: number }) {
 
 export function Pile() {
   const section = useRef<HTMLElement>(null);
+  const stop = useRef<HTMLDivElement>(null);
   const [down, setDown] = useState(0);
   const [kept, setKept] = useState(false);
   const [talking, setTalking] = useState(false);
@@ -269,11 +272,13 @@ export function Pile() {
     }
     let frame = 0;
     let last = 0;
+    let lastY = 0;
     let held = false; // once each time down from the top
     let jumping = false;
     let release = 0;
     const page = document.documentElement.style;
-    const hold = (y: number) => {
+    const hold = () => {
+      const y = stop.current!.getBoundingClientRect().top + window.scrollY;
       held = true;
       page.paddingRight = `${window.innerWidth - document.documentElement.clientWidth}px`; // no jump where scrollbars take up room
       page.overflow = "hidden";
@@ -294,17 +299,16 @@ export function Pile() {
       frame = 0;
       const { top, height, bottom } = section.current!.getBoundingClientRect();
       const progress = Math.min(1, Math.max(0, -top / (height - window.innerHeight)));
-      // Starts slowly, one slip at a time, then gets away from you.
-      setDown(Math.round(COUNT * Math.min(1, progress / FULL_AT) ** 1.7));
+      // Starts with a few slips at a time, then gets away from you.
+      setDown(Math.round(COUNT * Math.min(1, progress / FULL_AT) ** 1.3));
       setKept(progress >= KEEP_AT);
       setTalking(progress >= KEEP_AT && bottom > 0);
       if (progress < KEEP_AT) setStep(0);
       if (progress === 0) held = false;
       // Only for someone scrolling through; a jump from far above is left alone.
-      if (!held && !jumping && progress >= KEEP_AT && last < KEEP_AT && last > KEEP_AT - 0.3) {
-        hold(window.scrollY + top + (KEEP_AT + 0.005) * (height - window.innerHeight));
-      }
+      if (!held && !jumping && progress >= KEEP_AT && last < KEEP_AT && window.scrollY - lastY < 2 * window.innerHeight) hold();
       last = progress;
+      lastY = window.scrollY;
     };
     const onScroll = () => {
       frame ||= requestAnimationFrame(update);
@@ -342,8 +346,15 @@ export function Pile() {
     <section
       ref={section}
       data-pile={kept ? "kept" : down}
-      className="h-[640vh] [--phone-x:50vw] [--phone-y:max(546px,calc(100vh-294px))] motion-reduce:h-auto lg:[--phone-x:calc(50vw+290px)] lg:[--phone-y:calc(50vh+36px)]"
+      className="relative h-[300vh] [--phone-x:50vw] [--phone-y:max(546px,calc(100vh-294px))] motion-reduce:h-auto lg:[--phone-x:calc(50vw+290px)] lg:[--phone-y:calc(50vh+36px)]"
     >
+      {/* The browser's own stop: a flick on a phone can't carry past the phone. */}
+      <div
+        ref={stop}
+        aria-hidden="true"
+        className="absolute h-px w-px [scroll-snap-align:start] [scroll-snap-stop:always] motion-reduce:hidden"
+        style={{ top: `calc(${STOP_AT} * (300vh - 100svh))` }}
+      />
       <div className="sticky top-0 flex h-screen items-center justify-center overflow-hidden motion-reduce:static motion-reduce:h-auto motion-reduce:flex-col motion-reduce:gap-16 motion-reduce:pb-20">
         <h2
           className={cn(

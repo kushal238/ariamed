@@ -75,6 +75,12 @@ All colors MUST be HSL.
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+  /* For the stop at the phone in Pile. Touch only: a mouse wheel gets pulled back to it. */
+  @media (pointer: coarse) {
+    html {
+      scroll-snap-type: y proximity;
+    }
+  }
 
 
   /* Performance optimizations */

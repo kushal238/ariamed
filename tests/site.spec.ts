@@ -63,9 +63,9 @@ test.describe("front page", () => {
         const top = el.getBoundingClientRect().top + window.scrollY;
         window.scrollTo({ top: top + p * (el.clientHeight - window.innerHeight), behavior: "instant" });
       }, progress);
-    await scrollTo(0.43);
+    await scrollTo(0.66);
     await expect(pile.locator('[data-slip="down"]')).toHaveCount(60);
-    await scrollTo(0.95);
+    await scrollTo(0.9);
     await expect(pile.locator('[data-slip="kept"]')).toHaveCount(60);
     // No paper is left on screen and the phone is, at phone size too.
     const leftovers = () => pile.locator("[data-slip]").evaluateAll((slips) => slips.filter((s) => getComputedStyle(s).opacity !== "0").length);
@@ -73,14 +73,14 @@ test.describe("front page", () => {
     await expect.poll(leftovers).toBe(0);
     for (const written of ["Pantoprazole 40 mg tablet", "1-0-0", "5 days", "On an empty stomach"]) await expect(pile.getByText(written, { exact: true })).toHaveCount(1);
     await page.setViewportSize({ width: 390, height: 844 });
-    await scrollTo(0.95);
+    await scrollTo(0.9);
     await expect.poll(leftovers).toBe(0);
     await expect(pile.locator("[data-phone]")).toBeInViewport({ ratio: 1 });
     // Without any more scrolling, the prescription is written once and stays
     // while the same instruction goes through all four languages.
     const sheet = pile.locator("[data-sheet]");
     await scrollTo(0);
-    await scrollTo(0.95);
+    await scrollTo(0.9);
     await expect(sheet).toHaveAttribute("data-sheet", "false");
     for (const lang of ["hi", "te", "ta", "kn", "hi"]) {
       await expect(pile.locator('[data-said="true"]')).toHaveAttribute("lang", lang);
@@ -90,7 +90,7 @@ test.describe("front page", () => {
     // The words never run into the phone or off the screen.
     for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }, { width: 1024, height: 700 }, { width: 1440, height: 900 }]) {
       await page.setViewportSize(size);
-      await scrollTo(0.95);
+      await scrollTo(0.9);
       const phone = (await pile.locator("[data-phone]").boundingBox())!;
       for (const line of await pile.locator("[data-said]").all()) {
         const box = (await line.boundingBox())!;
@@ -130,6 +130,28 @@ test.describe("front page", () => {
     while ((await pile.getAttribute("data-pile")) !== "0") await page.mouse.wheel(0, -600);
     while ((await pile.getAttribute("data-pile")) !== "kept") await page.mouse.wheel(0, 300);
     await expect(page.locator("html")).toHaveCSS("overflow-y", "hidden");
+  });
+
+  test("on a laptop the pinned section takes few wheel clicks, and few after the phone", async ({ page }) => {
+    const pile = page.locator("[data-pile]");
+    await page.goto("/");
+    await page.mouse.move(600, 400);
+    const pinned = async () => {
+      const box = (await pile.boundingBox())!;
+      return box.y <= 0 && box.y + box.height >= 720;
+    };
+    let clicks = 0;
+    let afterPhone = 0;
+    while (!(await pinned())) await page.mouse.wheel(0, 100);
+    while (await pinned()) {
+      await page.mouse.wheel(0, 100);
+      await page.waitForTimeout(50);
+      await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden", { timeout: 6000 });
+      clicks++;
+      if ((await pile.getAttribute("data-pile")) === "kept") afterPhone++;
+    }
+    expect(clicks).toBeLessThanOrEqual(22);
+    expect(afterPhone).toBeLessThanOrEqual(7);
   });
 
   test("Request access goes to the form without stopping on the way", async ({ page }) => {
