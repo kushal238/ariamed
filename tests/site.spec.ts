@@ -289,6 +289,7 @@ test("no page makes claims the platform doesn't support", async ({ page }) => {
     /any doctor, anywhere/i,
     /stays? in India/i,
     /on their phone|patient's phone|to the patient as a PDF/i,
+    /for you and the patient/i,
     /in their language/i,
     /reminders?/i,
     /sign and send/i,
@@ -303,6 +304,8 @@ test("no page makes claims the platform doesn't support", async ({ page }) => {
   // What the page has to own up to.
   await expect(page.getByText("only tested it on computer-generated voices")).toBeVisible();
   await expect(page.getByText("Hindi, Telugu, Tamil and Kannada", { exact: false })).toBeVisible();
+  const preview = await page.locator('meta[property="og:image"]').getAttribute("content");
+  expect((await page.request.get(new URL(preview!).pathname)).headers()["content-type"]).toBe("image/png");
   const keywords = await page.locator('meta[name="keywords"]').getAttribute("content");
   expect(keywords ?? "").not.toMatch(/ABHA|diagnosis|telehealth/i);
 });

@@ -37,10 +37,10 @@ export const metadata: Metadata = {
     siteName: "Aria",
     images: [
       {
-        url: "/aria-site.png",
+        url: "/aria-preview.png",
         width: 1200,
         height: 630,
-        alt: "Aria Healthcare Platform",
+        alt: "Just talk. A phone showing a drafted prescription.",
       },
     ],
   },
@@ -48,7 +48,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Aria. The prescription, finally kept.",
     description: DESCRIPTION,
-    images: ["/aria-site.png"],
+    images: ["/aria-preview.png"],
   },
   robots: {
     index: true,

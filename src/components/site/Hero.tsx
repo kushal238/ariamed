@@ -10,8 +10,8 @@ export function Hero() {
           The prescription, finally kept.
         </h1>
         <p className="max-w-[500px] text-lg leading-normal text-[#4A463F] lg:text-[19px]">
-          Aria listens to the consultation, drafts the prescription for you to review, and keeps every visit on file
-          for you and the patient. Built for clinics in India.
+          Aria listens to the consultation, drafts the prescription for you to review, and keeps every visit on file.
+          Built for clinics in India.
         </p>
         <div className="mt-2">
           <PillLink href="/#access">Request access</PillLink>
